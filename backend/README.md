@@ -83,21 +83,27 @@ curl -s -X POST http://127.0.0.1:8001/api/v1/auth/login/ \
 ```
 
 Дальше передавай `access` в заголовке `Authorization: Bearer <token>`.
+`access` живёт 60 минут, `refresh` 7 дней (`JWT_ACCESS_MINUTES`, `JWT_REFRESH_DAYS`).
+Новый `access` берётся через `POST /api/v1/auth/refresh/ {refresh}`.
 
 ## Основные эндпоинты
 
 ```
 POST /api/v1/auth/register/        {phone, display_name}
-POST /api/v1/auth/login/           {phone, code}
+POST /api/v1/auth/login/           {phone, code}        # code обязателен
+POST /api/v1/auth/refresh/         {refresh}
 GET  /api/v1/auth/me/
+GET  /api/v1/health/               # API и БД живы?
 
 GET  /api/v1/incidents/            ?bbox=&from=&to=&since=&categories=&status=&limit=
+                                   ?lat=&lon=&radius_m=   # «рядом со мной», 100–50000 м
 GET  /api/v1/incidents/{id}/
 POST /api/v1/incidents/create/     {category, title, description, lat, lon, severity, occurred_at}
-POST /api/v1/reports/              {category, lat, lon, accuracy_m}   # автосклейка
+POST /api/v1/reports/              {category, lat, lon, accuracy_m}   # автосклейка + сигнал службам
+                                   {..., incident_id}     # «я тоже вижу» существующий
 POST /api/v1/sos/                  {lat, lon, silent, device_info}
 
-GET  /api/v1/alerts/
+GET  /api/v1/alerts/               ?lat=&lon=   # только те, чья зона накрывает точку
 GET  /api/v1/subscriptions/
 POST /api/v1/subscriptions/        {lat, lon, radius_m, categories[]}
 
@@ -113,6 +119,9 @@ PATCH /api/v1/admin/incidents/{id}/   {status|visibility|lat,lon}
 GET   /api/v1/admin/audit/
 ```
 
+Кому уходит сигнал по категории, задано в `agencies/routing.py`: пожар → пожарная + скорая, ДТП → полиция + скорая и т. д.
+Берётся ближайшая служба нужного типа (сначала в зоне ответственности). Наряд не отправляется: создаётся `Dispatch` со SLA, подтверждает оператор.
+
 ## Тесты
 
 ```bash
@@ -127,7 +136,7 @@ GET   /api/v1/admin/audit/
 jardam/            settings, urls, api_urls
 accounts/          User(role), JWT-логин/регистрация
 incidents/         Incident, Report, merge, policy видимости, API, seed_demo
-agencies/          Agency, Dispatch, пульт
+agencies/          Agency, Dispatch, пульт, routing (кому уходит сигнал)
 alerts/            Alert, Subscription
 audit/             AuditLog
 ```

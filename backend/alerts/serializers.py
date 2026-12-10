@@ -1,9 +1,16 @@
+import json
+
 from rest_framework import serializers
 
 from .models import Alert, Subscription
 
 
 class AlertSerializer(serializers.ModelSerializer):
+    area = serializers.SerializerMethodField(help_text="GeoJSON Polygon или null (на весь город)")
+
+    def get_area(self, obj) -> dict | None:
+        return json.loads(obj.area.geojson) if obj.area else None
+
     class Meta:
         model = Alert
         fields = (
@@ -14,6 +21,7 @@ class AlertSerializer(serializers.ModelSerializer):
             "severity",
             "headline",
             "description",
+            "area",
             "starts_at",
             "ends_at",
         )

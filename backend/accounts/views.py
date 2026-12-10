@@ -69,7 +69,7 @@ class RegisterView(APIView):
 
 class LoginSerializer(serializers.Serializer):
     phone = serializers.CharField(max_length=150)
-    code = serializers.CharField(max_length=32, required=False, allow_blank=True)
+    code = serializers.CharField(max_length=32, help_text="Код из SMS. В демо: DEMO_LOGIN_CODE (0000)")
 
 
 class LoginView(APIView):
@@ -80,7 +80,7 @@ class LoginView(APIView):
         serializer = LoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         identifier = serializer.validated_data["phone"]
-        code = serializer.validated_data.get("code") or settings.DEMO_LOGIN_CODE
+        code = serializer.validated_data["code"]
 
         user = (
             User.objects.filter(username=identifier).first()

@@ -1,5 +1,8 @@
+from django.contrib.gis.geos import Point
+from django.db.models import Q
 from django.utils import timezone
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -15,12 +18,28 @@ from .serializers import (
 class AlertListView(APIView):
     """Официальные предупреждения (публично)."""
 
-    @extend_schema(responses=AlertSerializer(many=True))
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("lat", OpenApiTypes.NUMBER, description="Только предупреждения, чья зона накрывает точку"),
+            OpenApiParameter("lon", OpenApiTypes.NUMBER),
+        ],
+        responses=AlertSerializer(many=True),
+    )
     def get(self, request):
         now = timezone.now()
         qs = Alert.objects.filter(starts_at__lte=now).exclude(
             ends_at__lt=now
         )
+        try:
+            point = Point(
+                float(request.query_params["lon"]),
+                float(request.query_params["lat"]),
+                srid=4326,
+            )
+        except (KeyError, ValueError):
+            point = None
+        if point is not None:
+            qs = qs.filter(Q(area__isnull=True) | Q(area__intersects=point))
         return Response(AlertSerializer(qs[:100], many=True).data)
 
 

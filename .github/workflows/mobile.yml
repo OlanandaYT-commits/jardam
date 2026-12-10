@@ -2,10 +2,12 @@ name: mobile
 
 on:
   pull_request:
+    branches: [main]
     paths: ["mobile/**", ".github/workflows/mobile.yml"]
   push:
-    branches: [main, develop]
+    branches: [main]
     paths: ["mobile/**", ".github/workflows/mobile.yml"]
+  workflow_dispatch:
 
 defaults:
   run:

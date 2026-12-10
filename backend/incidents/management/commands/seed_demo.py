@@ -120,6 +120,12 @@ class Command(BaseCommand):
                     location=incident.location,
                 )
 
+        # Сигналы в очереди служб (идемпотентно, наряд не отправляется)
+        from agencies.routing import ensure_dispatches
+
+        for incident in Incident.objects.exclude(category=Incident.Category.SOS):
+            ensure_dispatches(incident)
+
         if not Alert.objects.exists():
             alert = Alert.objects.create(
                 source="МЧС демо",
