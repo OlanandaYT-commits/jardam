@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from django.contrib.gis.geos import Point, Polygon
 from django.contrib.gis.measure import D
@@ -16,15 +16,19 @@ from rest_framework.views import APIView
 from audit.models import AuditLog
 
 from .models import Incident
-from .policy import display_point, distance_m, is_privileged, visible_categories
+from .policy import display_point, distance_m, is_privileged, own_sos, visible_categories
 
 NEAR_RADIUS_DEFAULT_M = 3000
 NEAR_RADIUS_MAX_M = 50_000
+SOS_STATUS_WINDOW = timedelta(hours=24)
 from .serializers import (
     IncidentCreateSerializer,
     ReportCreateSerializer,
+    SOSMineSerializer,
     SOSSerializer,
     feature_for,
+    sos_description,
+    sos_status_for,
 )
 
 
@@ -234,7 +238,7 @@ class SOSView(APIView):
         incident = Incident.objects.create(
             category=Incident.Category.SOS,
             title="SOS" + (" (тихий режим)" if data["silent"] else ""),
-            description=f"device_info={data.get('device_info') or {}}",
+            description=sos_description(data.get("device_info") or {}),
             status=Incident.Status.NEW,
             visibility=Incident.Visibility.AGENCY_ONLY,
             severity=5,
@@ -277,3 +281,20 @@ class SOSView(APIView):
             },
             status=status.HTTP_201_CREATED,
         )
+
+
+class SOSMineView(APIView):
+    """GET /api/v1/sos/mine/ — статус своего последнего SOS за сутки."""
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(responses=SOSMineSerializer)
+    def get(self, request):
+        incident = (
+            own_sos(request.user)
+            .filter(created_at__gte=timezone.now() - SOS_STATUS_WINDOW)
+            .order_by("-created_at")
+            .first()
+        )
+        signal = sos_status_for(incident) if incident else None
+        return Response(SOSMineSerializer({"signal": signal}).data)

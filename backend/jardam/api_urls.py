@@ -8,7 +8,7 @@ from rest_framework.response import Response
 
 from incidents.admin_views import AdminIncidentPatchView
 from incidents.urls import urlpatterns as incident_urls
-from incidents.views import ReportCreateView, SOSView
+from incidents.views import ReportCreateView, SOSMineView, SOSView
 
 
 
@@ -36,6 +36,7 @@ urlpatterns = [
     path("incidents/", include(incident_urls)),
     path("reports/", ReportCreateView.as_view(), name="reports"),
     path("sos/", SOSView.as_view(), name="sos"),
+    path("sos/mine/", SOSMineView.as_view(), name="sos-mine"),
     path("agency/", include("agencies.urls")),
     path("admin/incidents/<uuid:pk>/", AdminIncidentPatchView.as_view(), name="admin-incident"),
     path("admin/audit/", include("audit.urls")),

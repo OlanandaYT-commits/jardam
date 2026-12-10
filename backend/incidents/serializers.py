@@ -132,6 +132,52 @@ class ReportCreateSerializer(serializers.Serializer):
         return incident
 
 
+class SOSStatusSerializer(serializers.Serializer):
+    """Что автор SOS узнаёт о своём сигнале. Без координат и описания."""
+
+    incident_id = serializers.UUIDField()
+    created_at = serializers.DateTimeField()
+    state = serializers.ChoiceField(choices=["sent", "accepted", "in_progress", "closed"])
+    accepted_by = serializers.CharField(allow_null=True, help_text="Служба, принявшая сигнал")
+    accepted_at = serializers.DateTimeField(allow_null=True)
+
+
+class SOSMineSerializer(serializers.Serializer):
+    signal = SOSStatusSerializer(allow_null=True)
+
+
+def sos_description(device_info: dict) -> str:
+    """Что увидит оператор: точность места понятными словами."""
+    accuracy = device_info.get("accuracy_m")
+    if isinstance(accuracy, (int, float)) and 0 <= accuracy < 1_000_000:
+        return f"Точность места: около {round(accuracy)} м"
+    return f"device_info={device_info}" if device_info else ""
+
+
+def sos_status_for(incident: Incident) -> dict:
+    accepted = (
+        incident.dispatches.filter(ack_at__isnull=False)
+        .select_related("agency")
+        .order_by("ack_at")
+        .first()
+    )
+    if incident.status in {Incident.Status.RESOLVED, Incident.Status.FALSE_ALARM}:
+        state = "closed"
+    elif incident.status == Incident.Status.IN_PROGRESS:
+        state = "in_progress"
+    elif accepted or incident.status == Incident.Status.VERIFIED:
+        state = "accepted"
+    else:
+        state = "sent"
+    return {
+        "incident_id": incident.id,
+        "created_at": incident.created_at,
+        "state": state,
+        "accepted_by": accepted.agency.name if accepted else None,
+        "accepted_at": accepted.ack_at if accepted else None,
+    }
+
+
 class SOSSerializer(serializers.Serializer):
     lat = serializers.FloatField(min_value=-90, max_value=90)
     lon = serializers.FloatField(min_value=-180, max_value=180)

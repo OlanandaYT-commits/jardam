@@ -41,6 +41,15 @@ def apply_visibility(queryset, role: str = "citizen"):
     ).exclude(category__in=HIDDEN_FROM_PUBLIC)
 
 
+def own_sos(user):
+    """SOS самого пользователя — только чтобы отдать ему статус сигнала.
+
+    Скрытая категория остаётся скрытой: сам инцидент (точка, описание) наружу
+    не отдаётся, а чужие сигналы сюда не попадают.
+    """
+    return Incident.objects.filter(category=Incident.Category.SOS, created_by=user)
+
+
 def display_point(incident: Incident, role: str) -> tuple[float, float]:
     """Точка для ответа: гражданину — детерминированно сдвинутая (фаззинг)."""
     lon, lat = incident.location.x, incident.location.y
