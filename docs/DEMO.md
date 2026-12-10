@@ -22,7 +22,7 @@ cd backend
 
 ## 2. Склейка сообщений (1 мин)
 
-1. `POST /api/v1/reports/` с `{"category":"accident","lat":43.241,"lon":76.891}`.
+1. `POST /api/v1/reports/` с `{"category":"accident","lat":42.8766,"lon":74.6142}`.
 2. Повторить с точкой в 30 метрах.
 3. Оба ответа — **один и тот же `id`**, `report_count` растёт, `confidence` растёт.
 
@@ -30,7 +30,7 @@ cd backend
 
 ## 3. SOS и диспетчеризация (2 мин)
 
-1. `POST /api/v1/sos/` → `{"lat":43.2389,"lon":76.8897,"silent":true}`.
+1. `POST /api/v1/sos/` → `{"lat":42.8746,"lon":74.6122,"silent":true}`.
 2. В ответе — `incident_id` и 3 `dispatch` с `sla_deadline`.
 3. `GET /api/v1/incidents/` под citizen — SOS **не виден**.
 4. Логин `police` / `fire` → `GET /api/v1/agency/incidents/` — SOS виден.

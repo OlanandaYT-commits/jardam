@@ -12,10 +12,10 @@ from agencies.models import Agency
 from alerts.models import Alert, Subscription
 from incidents.models import Incident, Report
 
-ALMATY = (43.238949, 76.889709)  # lat, lon
+BISHKEK = (42.874621, 74.612204)  # lat, lon: площадь Ала-Тоо
 
 
-def pt(lat_offset=0.0, lon_offset=0.0, base=ALMATY):
+def pt(lat_offset=0.0, lon_offset=0.0, base=BISHKEK):
     return Point(
         base[1] + lon_offset,
         base[0] + lat_offset,
@@ -26,16 +26,32 @@ def pt(lat_offset=0.0, lon_offset=0.0, base=ALMATY):
 class Command(BaseCommand):
     help = "Создаёт демо-данные для показа (идемпотентно)"
 
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "--reset",
+            action="store_true",
+            help="Сначала удалить инциденты, сигналы, службы, предупреждения и подписки "
+            "(пользователи остаются). Для чистого прогона демо.",
+        )
+
     def handle(self, *args, **options):
+        if options["reset"]:
+            Incident.objects.all().delete()  # каскадом: reports, dispatches
+            Alert.objects.all().delete()
+            Subscription.objects.all().delete()
+            User.objects.filter(agency__isnull=False).update(agency=None)
+            Agency.objects.all().delete()
+            self.stdout.write(self.style.WARNING("Старые демо-данные удалены"))
+
         code = settings.DEMO_LOGIN_CODE
 
         agencies = {}
         agency_specs = [
-            ("Полиция Алматы", Agency.Type.POLICE, 0.01, 0.01, "102"),
-            ("Пожарная служба Алматы", Agency.Type.FIRE, -0.02, 0.015, "101"),
-            ("Скорая помощь Алматы", Agency.Type.AMBULANCE, 0.02, -0.01, "103"),
-            ("Служба спасения", Agency.Type.RESCUE, -0.01, -0.02, "112"),
-            ("Коммунальные службы", Agency.Type.UTILITY, 0.005, 0.03, "109"),
+            ("УВД Бишкека", Agency.Type.POLICE, 0.01, 0.01, "102"),
+            ("Пожарная служба Бишкека", Agency.Type.FIRE, -0.02, 0.015, "101"),
+            ("Скорая помощь Бишкека", Agency.Type.AMBULANCE, 0.02, -0.01, "103"),
+            ("Служба спасения МЧС КР", Agency.Type.RESCUE, -0.01, -0.02, "112"),
+            ("Коммунальные службы Бишкека", Agency.Type.UTILITY, 0.005, 0.03, ""),
         ]
         for name, agency_type, dlat, dlon, phone in agency_specs:
             agency, _ = Agency.objects.get_or_create(
@@ -63,6 +79,9 @@ class Command(BaseCommand):
             if created:
                 user.set_password(code)
                 user.save(update_fields=["password"])
+            elif agency is not None and user.agency_id != agency.id:
+                user.agency = agency  # после --reset службы пересозданы
+                user.save(update_fields=["agency"])
             return user
 
         citizen = ensure_user("citizen", User.Role.CITIZEN)
@@ -128,13 +147,13 @@ class Command(BaseCommand):
 
         if not Alert.objects.exists():
             alert = Alert.objects.create(
-                source="МЧС демо",
+                source="МЧС КР (демо)",
                 external_id="demo-alert-1",
                 category=Incident.Category.STORM,
                 severity=3,
                 headline="Штормовое предупреждение до вечера",
                 description="Ожидается усиление ветра до 25 м/с.",
-                area=Polygon.from_bbox((76.7, 43.1, 77.1, 43.4)),
+                area=Polygon.from_bbox((74.45, 42.78, 74.75, 42.95)),
                 starts_at=timezone.now() - timedelta(hours=1),
                 ends_at=timezone.now() + timedelta(hours=8),
             )

@@ -11,7 +11,7 @@ from incidents.policy import display_point
 class VisibilityPolicyTests(TestCase):
     def setUp(self):
         self.citizen = User.objects.create_user(username="c1", password="x", role=User.Role.CITIZEN)
-        self.point = Point(76.889709, 43.238949, srid=4326)
+        self.point = Point(74.612204, 42.874621, srid=4326)
         self.public = Incident.objects.create(
             category=Incident.Category.FIRE,
             location=self.point,
@@ -70,7 +70,7 @@ class ReportAndGeoFilterTests(TestCase):
         self.citizen = User.objects.create_user(username="c2", password="x")
         self.client = APIClient()
         self.client.force_authenticate(self.citizen)
-        self.exact = (43.238949, 76.889709)  # lat, lon
+        self.exact = (42.874621, 74.612204)  # lat, lon
         self.incident = Incident.objects.create(
             # фиксированный id: сдвиг детерминирован и заведомо > 200 м
             id="00000000-0000-0000-0000-000000000002",

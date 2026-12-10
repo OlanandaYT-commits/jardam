@@ -11,7 +11,7 @@ from alerts.models import Alert
 class AlertFilterTests(TestCase):
     def setUp(self):
         now = timezone.now()
-        area = Polygon.from_bbox((76.85, 43.20, 76.95, 43.28))
+        area = Polygon.from_bbox((74.55, 42.84, 74.67, 42.90))
         area.srid = 4326
         self.local = Alert.objects.create(
             category="storm", headline="Шторм в центре", area=area, starts_at=now - timedelta(hours=1)
@@ -36,10 +36,10 @@ class AlertFilterTests(TestCase):
         self.assertEqual(self.headlines(), {"Шторм в центре", "На весь город"})
 
     def test_point_inside_area(self):
-        self.assertEqual(self.headlines(lat=43.24, lon=76.89), {"Шторм в центре", "На весь город"})
+        self.assertEqual(self.headlines(lat=42.8746, lon=74.6122), {"Шторм в центре", "На весь город"})
 
     def test_point_outside_area(self):
-        self.assertEqual(self.headlines(lat=43.40, lon=77.10), {"На весь город"})
+        self.assertEqual(self.headlines(lat=42.50, lon=74.10), {"На весь город"})
 
     def test_area_is_geojson(self):
         response = self.client.get("/api/v1/alerts/")

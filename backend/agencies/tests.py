@@ -7,7 +7,7 @@ from agencies.models import Agency, Dispatch
 from audit.models import AuditLog
 from incidents.models import Incident
 
-CENTER = (43.238949, 76.889709)  # lat, lon
+CENTER = (42.874621, 74.612204)  # lat, lon
 
 
 def pt(dlat=0.0, dlon=0.0):

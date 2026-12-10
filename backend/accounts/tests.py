@@ -35,7 +35,7 @@ class AuthTests(TestCase):
 
     def test_register_then_me(self):
         response = self.client.post(
-            "/api/v1/auth/register/", {"phone": "+77001112233"}, format="json"
+            "/api/v1/auth/register/", {"phone": "+996700112233"}, format="json"
         )
         self.assertEqual(response.status_code, 201)
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {response.data['access']}")
