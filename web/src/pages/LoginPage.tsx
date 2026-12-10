@@ -27,13 +27,14 @@ export function LoginPage({ onDone }: { onDone: () => void }) {
       </label>
       <label>
         Код
-        <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="0000" inputMode="numeric" />
+        <input value={code} onChange={(e) => setCode(e.target.value)} placeholder={import.meta.env.DEV ? "0000" : ""} inputMode="numeric" />
       </label>
       {error && <p className="error">{error}</p>}
       <button className="primary" disabled={busy || !phone || !code}>
         Войти
       </button>
-      <p className="hint">Демо: citizen, police, fire, ambulance, admin. Код 0000.</p>
+      {/* На выложенном сайте код свой, подсказка с 0000 только мешала бы */}
+      {import.meta.env.DEV && <p className="hint">Демо: citizen, police, fire, ambulance, admin. Код 0000.</p>}
     </form>
   );
 }
