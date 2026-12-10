@@ -1,0 +1,10 @@
+# Для Dockerfile.render (контекст — корень репозитория)
+.git
+mobile
+**/.venv
+**/node_modules
+**/__pycache__
+**/.env
+**/.env.*
+backend/staticfiles
+web/dist
