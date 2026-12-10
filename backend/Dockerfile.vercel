@@ -1,0 +1,22 @@
+# Образ для Vercel (Root Directory = backend). Локальная разработка идёт через Dockerfile.
+FROM python:3.14-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gdal-bin libproj-dev binutils \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY . .
+
+# Значения только на время сборки: настоящие задаются в переменных проекта.
+RUN SECRET_KEY=build-only DEMO_LOGIN_CODE=build-only DEBUG=False \
+    python manage.py collectstatic --noinput
+
+# NUM_PROXIES: иначе лимит на вход считался бы по IP прокси, общий на всех.
+ENV DEBUG=False NUM_PROXIES=1 PYTHONUNBUFFERED=1
+
+# Один процесс с потоками: счётчики лимитов лежат в памяти процесса.
+CMD ["sh", "-c", "exec gunicorn jardam.wsgi:application --bind 0.0.0.0:${PORT:-80} --workers 1 --threads 8 --access-logfile -"]
