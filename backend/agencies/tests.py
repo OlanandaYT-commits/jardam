@@ -99,6 +99,54 @@ class DispatchFlowTests(TestCase):
         ids = {f["id"] for f in self.client.get("/api/v1/incidents/").data["features"]}
         self.assertNotIn(response.data["incident_id"], ids)
 
+    def test_author_sees_only_status_of_own_sos(self):
+        self.client.force_authenticate(self.citizen)
+        self.assertIsNone(self.client.get("/api/v1/sos/mine/").data["signal"])
+
+        created = self.client.post("/api/v1/sos/", {"lat": CENTER[0], "lon": CENTER[1]}, format="json")
+        incident = Incident.objects.get(pk=created.data["incident_id"])
+        signal = self.client.get("/api/v1/sos/mine/").data["signal"]
+        self.assertEqual(signal["state"], "sent")
+        self.assertIsNone(signal["accepted_by"])
+        # Ни координат, ни описания: скрытая категория остаётся скрытой
+        self.assertEqual(
+            set(signal), {"incident_id", "created_at", "state", "accepted_by", "accepted_at"}
+        )
+
+        dispatch = incident.dispatches.select_related("agency").first()
+        operator = User.objects.create_user(
+            username="sos-op", password="x", role=User.Role.AGENCY, agency=dispatch.agency
+        )
+        self.client.force_authenticate(operator)
+        self.client.post(f"/api/v1/agency/incidents/{incident.id}/ack/")
+        self.client.force_authenticate(self.citizen)
+        signal = self.client.get("/api/v1/sos/mine/").data["signal"]
+        self.assertEqual(signal["state"], "accepted")
+        self.assertEqual(signal["accepted_by"], dispatch.agency.name)
+
+        self.client.force_authenticate(operator)
+        self.client.post(
+            f"/api/v1/agency/incidents/{incident.id}/status/", {"status": "resolved"}, format="json"
+        )
+        self.client.force_authenticate(self.citizen)
+        self.assertEqual(self.client.get("/api/v1/sos/mine/").data["signal"]["state"], "closed")
+
+    def test_operator_sees_location_accuracy(self):
+        self.client.force_authenticate(self.citizen)
+        body = {"lat": CENTER[0], "lon": CENTER[1], "device_info": {"accuracy_m": 42.4}}
+        created = self.client.post("/api/v1/sos/", body, format="json")
+        incident = Incident.objects.get(pk=created.data["incident_id"])
+        self.assertEqual(incident.description, "Точность места: около 42 м")
+
+    def test_other_users_sos_is_not_visible(self):
+        self.client.force_authenticate(self.citizen)
+        self.client.post("/api/v1/sos/", {"lat": CENTER[0], "lon": CENTER[1]}, format="json")
+        stranger = User.objects.create_user(username="stranger", password="x")
+        self.client.force_authenticate(stranger)
+        self.assertIsNone(self.client.get("/api/v1/sos/mine/").data["signal"])
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get("/api/v1/sos/mine/").status_code, 401)
+
     def test_citizen_cannot_use_agency_endpoints(self):
         self.client.force_authenticate(self.citizen)
         self.assertEqual(self.client.get("/api/v1/agency/incidents/").status_code, 403)

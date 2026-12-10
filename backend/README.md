@@ -149,6 +149,7 @@ POST /api/v1/incidents/create/     {category, title, description, lat, lon, seve
 POST /api/v1/reports/              {category, lat, lon, accuracy_m}   # автосклейка + сигнал службам
                                    {..., incident_id}     # «я тоже вижу» существующий
 POST /api/v1/sos/                  {lat, lon, silent, device_info}
+GET  /api/v1/sos/mine/             # статус своего SOS за сутки: sent|accepted|in_progress|closed
 
 GET  /api/v1/alerts/               ?lat=&lon=   # только те, чья зона накрывает точку
 GET  /api/v1/subscriptions/

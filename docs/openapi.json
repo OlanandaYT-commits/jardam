@@ -886,6 +886,32 @@
                 }
             }
         },
+        "/api/v1/sos/mine/": {
+            "get": {
+                "operationId": "v1_sos_mine_retrieve",
+                "description": "GET /api/v1/sos/mine/ — статус своего последнего SOS за сутки.",
+                "tags": [
+                    "v1"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SOSMine"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/v1/subscriptions/": {
             "get": {
                 "operationId": "v1_subscriptions_list",
@@ -1342,6 +1368,66 @@
                     "lat",
                     "lon"
                 ]
+            },
+            "SOSMine": {
+                "type": "object",
+                "properties": {
+                    "signal": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/SOSStatus"
+                            }
+                        ],
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "signal"
+                ]
+            },
+            "SOSStatus": {
+                "type": "object",
+                "description": "Что автор SOS узнаёт о своём сигнале. Без координат и описания.",
+                "properties": {
+                    "incident_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "state": {
+                        "$ref": "#/components/schemas/StateEnum"
+                    },
+                    "accepted_by": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "Служба, принявшая сигнал"
+                    },
+                    "accepted_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "accepted_at",
+                    "accepted_by",
+                    "created_at",
+                    "incident_id",
+                    "state"
+                ]
+            },
+            "StateEnum": {
+                "enum": [
+                    "sent",
+                    "accepted",
+                    "in_progress",
+                    "closed"
+                ],
+                "type": "string",
+                "description": "* `sent` - sent\n* `accepted` - accepted\n* `in_progress` - in_progress\n* `closed` - closed"
             },
             "StatusEnum": {
                 "enum": [
