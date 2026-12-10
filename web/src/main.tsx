@@ -1,3 +1,4 @@
+import "@fontsource-variable/golos-text";
 import "./styles.css";
 
 import { StrictMode } from "react";

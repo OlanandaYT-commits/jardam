@@ -29,44 +29,46 @@ export function LoginPage({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <form className="login card" onSubmit={submit}>
-      <h2>{isNew ? "Регистрация жителя" : "Вход"}</h2>
-      <label>
-        {isNew ? "Телефон" : "Телефон или логин"}
-        <input
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-          placeholder={isNew ? "+996 700 123 456" : ""}
-          autoComplete="username"
-          autoFocus
-        />
-      </label>
-      {isNew && (
+    <div className="auth">
+      <form className="login" onSubmit={submit}>
+        <h1>{isNew ? "Регистрация жителя" : "Вход"}</h1>
         <label>
-          Имя (необязательно)
-          <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+          {isNew ? "Телефон" : "Телефон или логин"}
+          <input
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder={isNew ? "+996 700 123 456" : ""}
+            autoComplete="username"
+            autoFocus
+          />
         </label>
-      )}
-      <label>
-        Пароль
-        <input
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          autoComplete={isNew ? "new-password" : "current-password"}
-        />
-      </label>
-      {isNew && <p className="hint">Не короче 8 символов и не только цифры.</p>}
-      {error && <p className="error">{error}</p>}
-      <button className="primary" disabled={busy || !phone || !password}>
-        {isNew ? "Зарегистрироваться" : "Войти"}
-      </button>
-      <button type="button" onClick={switchMode} disabled={busy}>
-        {isNew ? "У меня уже есть аккаунт" : "Первый раз? Регистрация"}
-      </button>
-      <p className="hint">Аккаунты служб выдаёт администратор.</p>
-      {/* На выложенном сайте код свой, подсказка с 0000 только мешала бы */}
-      {import.meta.env.DEV && <p className="hint">Демо: citizen, police, fire, ambulance, admin. Пароль 0000.</p>}
-    </form>
+        {isNew && (
+          <label>
+            Имя (необязательно)
+            <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+          </label>
+        )}
+        <label>
+          Пароль
+          <input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete={isNew ? "new-password" : "current-password"}
+          />
+        </label>
+        {isNew && <p className="hint">Не короче 8 символов и не только цифры.</p>}
+        {error && <p className="error">{error}</p>}
+        <button className="primary" disabled={busy || !phone || !password}>
+          {isNew ? "Зарегистрироваться" : "Войти"}
+        </button>
+        <button type="button" className="link" onClick={switchMode} disabled={busy}>
+          {isNew ? "У меня уже есть аккаунт" : "Первый раз? Регистрация"}
+        </button>
+        <p className="hint">Аккаунты служб выдаёт администратор.</p>
+        {/* На выложенном сайте код свой, подсказка с 0000 только мешала бы */}
+        {import.meta.env.DEV && <p className="hint">Демо: citizen, police, fire, ambulance, admin. Пароль 0000.</p>}
+      </form>
+    </div>
   );
 }

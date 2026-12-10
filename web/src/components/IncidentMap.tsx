@@ -1,14 +1,13 @@
 import "leaflet/dist/leaflet.css";
 
-import { Fragment } from "react";
-import { Circle, CircleMarker, MapContainer, Polygon, Popup, TileLayer, useMapEvents } from "react-leaflet";
+import { Fragment, useEffect } from "react";
+import { Circle, CircleMarker, MapContainer, Polygon, Popup, TileLayer, useMap, useMapEvents } from "react-leaflet";
 
 import type { IncidentFeature } from "../api/types";
 import { CATEGORY_COLORS, CITY_CENTER, timeAgo } from "../labels";
 
 export interface AlertArea {
   id: string;
-  headline: string;
   ring: [number, number][]; // [lat, lon]
 }
 
@@ -16,6 +15,7 @@ interface Props {
   incidents: IncidentFeature[];
   alerts?: AlertArea[];
   selectedId?: string | null;
+  draft?: { lat: number; lon: number } | null;
   showRadius?: boolean;
   onSelect?: (id: string) => void;
   onMapClick?: (lat: number, lon: number) => void;
@@ -35,7 +35,24 @@ function MapEvents({ onMapClick, onBoundsChange }: Pick<Props, "onMapClick" | "o
   return null;
 }
 
-export function IncidentMap({ incidents, alerts = [], selectedId, showRadius, onSelect, onMapClick, onBoundsChange }: Props) {
+/** Следит за размером блока карты и подводит выбранное событие в центр. */
+function MapSync({ target }: { target?: [number, number] }) {
+  const map = useMap();
+  useEffect(() => {
+    const observer = new ResizeObserver(() => map.invalidateSize());
+    observer.observe(map.getContainer());
+    return () => observer.disconnect();
+  }, [map]);
+  const [lat, lon] = target ?? [];
+  useEffect(() => {
+    if (lat !== undefined && lon !== undefined) map.panTo([lat, lon]);
+  }, [map, lat, lon]);
+  return null;
+}
+
+export function IncidentMap({ incidents, alerts = [], selectedId, draft, showRadius, onSelect, onMapClick, onBoundsChange }: Props) {
+  const picked = incidents.find((f) => f.id === selectedId)?.geometry.coordinates;
+
   return (
     <MapContainer center={CITY_CENTER} zoom={13} className="map">
       <TileLayer
@@ -43,15 +60,16 @@ export function IncidentMap({ incidents, alerts = [], selectedId, showRadius, on
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
       <MapEvents onMapClick={onMapClick} onBoundsChange={onBoundsChange} />
+      <MapSync target={picked ? [picked[1], picked[0]] : undefined} />
 
       {alerts.map((a) => (
+        // Не перехватывает клики: внутри зоны тоже можно отметить место происшествия
         <Polygon
           key={a.id}
           positions={a.ring}
+          interactive={false}
           pathOptions={{ color: "#5f3dc4", weight: 1, fillOpacity: 0.06, dashArray: "6 6" }}
-        >
-          <Popup>{a.headline}</Popup>
-        </Polygon>
+        />
       ))}
 
       {incidents.map((f) => {
@@ -85,6 +103,15 @@ export function IncidentMap({ incidents, alerts = [], selectedId, showRadius, on
           </Fragment>
         );
       })}
+
+      {draft && (
+        <CircleMarker
+          center={[draft.lat, draft.lon]}
+          radius={11}
+          interactive={false}
+          pathOptions={{ color: "#10243e", weight: 5, fillColor: "#fff", fillOpacity: 1 }}
+        />
+      )}
     </MapContainer>
   );
 }
