@@ -1,0 +1,9 @@
+# Владелец папки автоматически назначается ревьюером PR, который её трогает.
+# Замените @OlanandaYT-commits на логины тех, кто отвечает за часть.
+
+*            @OlanandaYT-commits
+/backend/    @OlanandaYT-commits
+/docs/       @OlanandaYT-commits
+/web/        @OlanandaYT-commits
+/mobile/     @OlanandaYT-commits
+/.github/    @OlanandaYT-commits

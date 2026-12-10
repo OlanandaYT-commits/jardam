@@ -1,0 +1,47 @@
+name: mobile
+
+on:
+  pull_request:
+    paths: ["mobile/**", ".github/workflows/mobile.yml"]
+  push:
+    branches: [main, develop]
+    paths: ["mobile/**", ".github/workflows/mobile.yml"]
+
+defaults:
+  run:
+    working-directory: mobile
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Detect stack
+        id: detect
+        run: |
+          if [ -f pubspec.yaml ]; then echo "stack=flutter" >> "$GITHUB_OUTPUT"
+          elif [ -f package.json ]; then echo "stack=node" >> "$GITHUB_OUTPUT"
+          else echo "stack=none" >> "$GITHUB_OUTPUT"; echo "Проекта в mobile/ ещё нет, пропускаю."; fi
+
+      # Flutter
+      - uses: subosito/flutter-action@v2
+        if: steps.detect.outputs.stack == 'flutter'
+        with:
+          channel: stable
+      - if: steps.detect.outputs.stack == 'flutter'
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+
+      # React Native / Expo
+      - uses: actions/setup-node@v4
+        if: steps.detect.outputs.stack == 'node'
+        with:
+          node-version: 22
+      - if: steps.detect.outputs.stack == 'node'
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+          npm run lint --if-present
+          npm test --if-present
+          if [ -f tsconfig.json ]; then npx tsc --noEmit; fi

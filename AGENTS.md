@@ -10,9 +10,15 @@
 - **Пульт (ведомство):** получить сигнал, подтвердить (ack), сменить статус, отследить SLA, закрыть.
 - **Общее:** API и модель данных. Права доступа и видимость — разные.
 
+## Структура репозитория
+
+Монорепозиторий: `backend/` (Django), `web/` (фронтенд), `mobile/` (приложение), `docs/` (`openapi.json`).
+Пути ниже, если не сказано иное, указаны относительно `backend/`.
+Правку в одной части не смешивайте с правкой в другой: отдельная ветка `backend/…`, `web/…` или `mobile/…` и отдельный PR в `develop`.
+
 ## Стек
 
-- Python 3.14 (venv `.venv`), Django 6.1.4, DRF, SimpleJWT, drf-spectacular.
+- Python 3.14 (venv `backend/.venv`, Docker-образ `python:3.14-slim`), Django 6.1.4, DRF, SimpleJWT, drf-spectacular.
 - GeoDjango + PostGIS (`geography` Point/Polygon, SRID 4326).
 - БД: PostgreSQL + PostGIS `rescue` (локально `127.0.0.1:5432`) или docker-compose для команды.
 - Язык/время: `ru-ru`, `Asia/Almaty`, `USE_TZ=True`.
@@ -20,6 +26,8 @@
 ## Команды
 
 ```bash
+cd backend
+
 # запуск (8000 часто занят другим проектом)
 .venv/bin/python manage.py runserver 8001
 
@@ -32,6 +40,9 @@
 
 # тесты
 .venv/bin/python manage.py test
+
+# обновить контракт API после изменения эндпоинтов
+.venv/bin/python manage.py spectacular --file ../docs/openapi.json --format openapi-json
 
 # админка:  /admin/     API docs:  /api/docs/
 ```
@@ -51,7 +62,7 @@
 3. **Никакого авто-диспетча нарядов.** SOS/репорт → сигнал в очередь оператору + `Dispatch` с SLA. Подтверждает человек.
 4. **Дедупликация.** Новый `Report` склеивается в канонический `Incident` по пространству (300 м) + времени (2 ч) + категории.
 5. **Аудит.** Каждое действие оператора пишется в `AuditLog`.
-6. **Секреты не хардкодить.** Использовать `.env` (см. `.env.example`).
+6. **Секреты не хардкодить.** Использовать `backend/.env` (см. `backend/.env.example`).
 
 ## API-конвенции
 
@@ -59,6 +70,7 @@
 - Список инцидентов — **GeoJSON FeatureCollection** (`bbox`, `from`/`to`, `categories`, `status`, `since`).
 - Роли через JWT; опасные действия — `require_role`.
 - Ошибки — стандарт DRF; схема — `drf-spectacular` (`/api/schema/`).
+- Контракт для web/mobile — `docs/openapi.json`. Меняете API — обновляете файл в том же PR (CI проверяет).
 
 ## Гео
 
