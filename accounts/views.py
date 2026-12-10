@@ -1,0 +1,102 @@
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from rest_framework import serializers, status
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from rest_framework_simplejwt.tokens import RefreshToken
+
+User = get_user_model()
+
+
+def tokens_for(user) -> dict:
+    refresh = RefreshToken.for_user(user)
+    return {"refresh": str(refresh), "access": str(refresh.access_token)}
+
+
+class UserSerializer(serializers.ModelSerializer):
+    agency_name = serializers.CharField(source="agency.name", read_only=True)
+
+    class Meta:
+        model = User
+        fields = (
+            "id",
+            "username",
+            "phone",
+            "first_name",
+            "last_name",
+            "role",
+            "agency",
+            "agency_name",
+            "trust_score",
+            "is_verified",
+        )
+
+
+class RegisterSerializer(serializers.Serializer):
+    phone = serializers.CharField(max_length=32)
+    display_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
+
+    def validate_phone(self, value):
+        if User.objects.filter(username=value).exists() or User.objects.filter(
+            phone=value
+        ).exists():
+            raise serializers.ValidationError("Пользователь с таким телефоном уже есть")
+        return value
+
+
+class RegisterView(APIView):
+    def post(self, request):
+        serializer = RegisterSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        user = User.objects.create_user(
+            username=data["phone"],
+            phone=data["phone"],
+            password=settings.DEMO_LOGIN_CODE,
+            first_name=data.get("display_name", ""),
+            role=User.Role.CITIZEN,
+        )
+        return Response(
+            {"user": UserSerializer(user).data, **tokens_for(user)},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class LoginSerializer(serializers.Serializer):
+    phone = serializers.CharField(max_length=150)
+    code = serializers.CharField(max_length=32, required=False, allow_blank=True)
+
+
+class LoginView(APIView):
+    """Демо-логин: телефон/username + код (по умолчанию 0000)."""
+
+    def post(self, request):
+        serializer = LoginSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        identifier = serializer.validated_data["phone"]
+        code = serializer.validated_data.get("code") or settings.DEMO_LOGIN_CODE
+
+        user = (
+            User.objects.filter(username=identifier).first()
+            or User.objects.filter(phone=identifier).first()
+        )
+        if user is None or not user.check_password(code):
+            return Response(
+                {"detail": "Неверный телефон или код"},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+        if not user.is_active:
+            return Response(
+                {"detail": "Пользователь отключён"},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        return Response({"user": UserSerializer(user).data, **tokens_for(user)})
+
+
+class MeView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        return Response(UserSerializer(request.user).data)

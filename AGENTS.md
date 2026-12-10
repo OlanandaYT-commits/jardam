@@ -1,0 +1,71 @@
+# AGENTS.md — jardam (карта ЧС + панель служб)
+
+> Инструкции для ИИ-агентов и контрибьюторов. Читать перед любой правкой.
+
+## Суть продукта
+
+Это **система оповещения + диспетчеризации**, а не «карта с точками».
+
+- **Публичная часть (гражданин):** сообщить о событии, увидеть события рядом, получить предупреждение, нажать SOS.
+- **Пульт (ведомство):** получить сигнал, подтвердить (ack), сменить статус, отследить SLA, закрыть.
+- **Общее:** API и модель данных. Права доступа и видимость — разные.
+
+## Стек
+
+- Python 3.14 (venv `.venv`), Django 6.1.4, DRF, SimpleJWT, drf-spectacular.
+- GeoDjango + PostGIS (`geography` Point/Polygon, SRID 4326).
+- БД: PostgreSQL + PostGIS `rescue` (локально `127.0.0.1:5432`) или docker-compose для команды.
+- Язык/время: `ru-ru`, `Asia/Almaty`, `USE_TZ=True`.
+
+## Команды
+
+```bash
+# запуск (8000 часто занят другим проектом)
+.venv/bin/python manage.py runserver 8001
+
+# миграции
+.venv/bin/python manage.py makemigrations
+.venv/bin/python manage.py migrate
+
+# демо-данные
+.venv/bin/python manage.py seed_demo
+
+# тесты
+.venv/bin/python manage.py test
+
+# админка:  /admin/     API docs:  /api/docs/
+```
+
+## Архитектура (приложения)
+
+- `accounts` — кастомный `User` (`role`: citizen | agency | admin, phone, trust_score, is_verified). `AUTH_USER_MODEL` задан; менять до данных осторожно.
+- `incidents` — `Incident`, `Report`, автосклейка report → incident.
+- `agencies` — `Agency`, `Dispatch`, очередь / SLA / ack.
+- `alerts` — официальные предупреждения и подписки.
+- `audit` — журнал действий операторов.
+
+## Критические инварианты (не ломать)
+
+1. **Видимость только на сервере.** Матрица «категория × роль» живёт в одном месте — `incidents/policy.py`, доступ через `Incident.objects.visible_to(role)`. Скрытые категории (`sos`, `crime_violent`) никогда не отдаются гражданину.
+2. **Публично — не точная точка, а фаззинг.** Отдаём точку, «прищёлкнутую» к сетке ~100 м, и `public_radius_m`. Точные координаты — только ведомству/админу.
+3. **Никакого авто-диспетча нарядов.** SOS/репорт → сигнал в очередь оператору + `Dispatch` с SLA. Подтверждает человек.
+4. **Дедупликация.** Новый `Report` склеивается в канонический `Incident` по пространству (300 м) + времени (2 ч) + категории.
+5. **Аудит.** Каждое действие оператора пишется в `AuditLog`.
+6. **Секреты не хардкодить.** Использовать `.env` (см. `.env.example`).
+
+## API-конвенции
+
+- Всё под `/api/v1/...`.
+- Список инцидентов — **GeoJSON FeatureCollection** (`bbox`, `from`/`to`, `categories`, `status`, `since`).
+- Роли через JWT; опасные действия — `require_role`.
+- Ошибки — стандарт DRF; схема — `drf-spectacular` (`/api/schema/`).
+
+## Гео
+
+- `PointField(geography=True, srid=4326)`, индексы GiST.
+- «Рядом» — `ST_DWithin` / `Distance` через GeoDjango.
+
+## Что НЕ делать в MVP
+
+- Реальный OTP / FCM / изохроны по дорогам / офлайн / SMS / интеграция с 112 / авто-отправка нарядов.
+- Клиентскую фильтрацию скрытых категорий.

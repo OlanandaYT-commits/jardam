@@ -1,0 +1,57 @@
+from rest_framework import serializers
+
+from .models import Alert, Subscription
+
+
+class AlertSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Alert
+        fields = (
+            "id",
+            "source",
+            "external_id",
+            "category",
+            "severity",
+            "headline",
+            "description",
+            "starts_at",
+            "ends_at",
+        )
+
+
+class SubscriptionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Subscription
+        fields = ("id", "radius_m", "categories", "quiet_hours", "created_at")
+        read_only_fields = ("id", "created_at")
+
+    def validate_categories(self, value):
+        from incidents.models import Incident
+
+        allowed = {c for c, _ in Incident.Category.choices}
+        unknown = [c for c in value if c not in allowed]
+        if unknown:
+            raise serializers.ValidationError(f"unknown categories: {unknown}")
+        return value
+
+
+class SubscriptionCreateSerializer(serializers.Serializer):
+    lat = serializers.FloatField(min_value=-90, max_value=90)
+    lon = serializers.FloatField(min_value=-180, max_value=180)
+    radius_m = serializers.IntegerField(min_value=100, max_value=100000, required=False, default=3000)
+    categories = serializers.ListField(
+        child=serializers.CharField(), required=False, default=list
+    )
+    quiet_hours = serializers.CharField(required=False, allow_blank=True, default="")
+
+    def create(self, validated_data):
+        from django.contrib.gis.geos import Point
+
+        point = Point(validated_data["lon"], validated_data["lat"], srid=4326)
+        return Subscription.objects.create(
+            user=self.context["request"].user,
+            center=point,
+            radius_m=validated_data.get("radius_m", 3000),
+            categories=validated_data.get("categories", []),
+            quiet_hours=validated_data.get("quiet_hours", ""),
+        )

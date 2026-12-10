@@ -1,0 +1,172 @@
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from rest_framework import status as http_status
+from rest_framework.permissions import BasePermission
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from audit.models import AuditLog
+from incidents.models import Incident
+from incidents.serializers import feature_for
+from incidents.views import role_of
+
+from .models import Dispatch
+from .serializers import DispatchSerializer
+
+
+class IsAgencyOrAdmin(BasePermission):
+    def has_permission(self, request, view):
+        user = request.user
+        return bool(
+            user
+            and user.is_authenticated
+            and (user.is_superuser or user.role in {"agency", "admin"})
+        )
+
+
+def agency_queryset(user):
+    qs = Incident.objects.all()
+    if user.is_superuser or user.role == "admin":
+        return qs
+    if user.agency_id:
+        return qs.filter(dispatches__agency_id=user.agency_id).distinct()
+    # Ведомство без привязки видит только agency_only/restricted (демо)
+    return qs.exclude(visibility=Incident.Visibility.PUBLIC)
+
+
+class AgencyIncidentListView(APIView):
+    permission_classes = [IsAgencyOrAdmin]
+
+    def get(self, request):
+        qs = agency_queryset(request.user)
+
+        status_filter = request.query_params.get("status")
+        if status_filter:
+            qs = qs.filter(status__in=[s.strip() for s in status_filter.split(",")])
+
+        since = request.query_params.get("since")
+        if since:
+            from incidents.views import parse_dt
+
+            parsed = parse_dt(since)
+            if parsed:
+                qs = qs.filter(updated_at__gte=parsed)
+
+        role = role_of(request.user)
+        return Response(
+            {
+                "type": "FeatureCollection",
+                "features": [feature_for(i, role) for i in qs[:500]],
+            }
+        )
+
+
+class AgencyAckView(APIView):
+    permission_classes = [IsAgencyOrAdmin]
+
+    def post(self, request, pk):
+        incident = get_object_or_404(agency_queryset(request.user), pk=pk)
+        dispatch = incident.dispatches.order_by("created_at").first()
+        if dispatch is None:
+            dispatch = Dispatch.objects.create(
+                incident=incident,
+                agency=request.user.agency,
+            ) if request.user.agency_id else None
+
+        if dispatch is not None:
+            dispatch.status = Dispatch.Status.ACK
+            dispatch.ack_at = timezone.now()
+            dispatch.save(update_fields=["status", "ack_at"])
+
+        if incident.status == Incident.Status.NEW:
+            incident.status = Incident.Status.VERIFIED
+            incident.save(update_fields=["status", "updated_at"])
+
+        AuditLog.objects.create(
+            actor=request.user,
+            action="incident.ack",
+            entity="incident",
+            entity_id=incident.id,
+            meta={"dispatch": str(dispatch.id) if dispatch else None},
+        )
+        return Response(feature_for(incident, role_of(request.user)))
+
+
+class AgencyStatusView(APIView):
+    permission_classes = [IsAgencyOrAdmin]
+
+    ALLOWED = {
+        Incident.Status.VERIFIED,
+        Incident.Status.IN_PROGRESS,
+        Incident.Status.RESOLVED,
+        Incident.Status.FALSE_ALARM,
+    }
+
+    def post(self, request, pk):
+        incident = get_object_or_404(agency_queryset(request.user), pk=pk)
+        new_status = request.data.get("status")
+        if new_status not in self.ALLOWED:
+            return Response(
+                {"detail": f"status must be one of {sorted(self.ALLOWED)}"},
+                status=http_status.HTTP_400_BAD_REQUEST,
+            )
+
+        incident.status = new_status
+        incident.save(update_fields=["status", "updated_at"])
+
+        if new_status == Incident.Status.RESOLVED:
+            incident.dispatches.filter(closed_at__isnull=True).update(
+                status=Dispatch.Status.CLOSED, closed_at=timezone.now()
+            )
+
+        AuditLog.objects.create(
+            actor=request.user,
+            action="incident.status",
+            entity="incident",
+            entity_id=incident.id,
+            meta={"status": new_status},
+        )
+        return Response(feature_for(incident, role_of(request.user)))
+
+
+class AgencyStatsView(APIView):
+    permission_classes = [IsAgencyOrAdmin]
+
+    def get(self, request):
+        qs = agency_queryset(request.user)
+        now = timezone.now()
+        dispatches = Dispatch.objects.all()
+        if not (request.user.is_superuser or request.user.role == "admin"):
+            if request.user.agency_id:
+                dispatches = dispatches.filter(agency_id=request.user.agency_id)
+            else:
+                dispatches = dispatches.none()
+
+        overdue = dispatches.filter(
+            ack_at__isnull=True,
+            sla_deadline__lt=now,
+            status=Dispatch.Status.SENT,
+        ).count()
+
+        return Response(
+            {
+                "new": qs.filter(status=Incident.Status.NEW).count(),
+                "in_progress": qs.filter(status=Incident.Status.IN_PROGRESS).count(),
+                "resolved": qs.filter(status=Incident.Status.RESOLVED).count(),
+                "total": qs.count(),
+                "overdue": overdue,
+            }
+        )
+
+
+class DispatchListView(APIView):
+    permission_classes = [IsAgencyOrAdmin]
+
+    def get(self, request):
+        qs = Dispatch.objects.select_related("agency", "incident")
+        if not (request.user.is_superuser or request.user.role == "admin"):
+            if request.user.agency_id:
+                qs = qs.filter(agency_id=request.user.agency_id)
+            else:
+                qs = qs.none()
+        return Response(DispatchSerializer(qs[:200], many=True).data)
