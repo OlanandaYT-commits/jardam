@@ -74,6 +74,10 @@ MIDDLEWARE = [
 
 ROOT_URLCONF = "jardam.urls"
 
+# По умолчанию Django ставит same-origin: браузер не шлёт Referer серверам карт,
+# и OpenStreetMap блокирует плитки (403). Наружу уходит только адрес сайта.
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+
 if not DEBUG:
     # Без nginx статику (админка) отдаёт само приложение.
     MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")

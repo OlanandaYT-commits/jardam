@@ -196,3 +196,9 @@ class ThrottleTests(TestCase):
         for _ in range(2):
             self.assertNotEqual(self.client.post("/api/v1/auth/login/", body, format="json").status_code, 429)
         self.assertEqual(self.client.post("/api/v1/auth/login/", body, format="json").status_code, 429)
+
+
+class ReferrerPolicyTests(TestCase):
+    def test_map_tile_servers_get_site_origin(self):
+        response = self.client.get("/api/v1/health/")
+        self.assertEqual(response["Referrer-Policy"], "strict-origin-when-cross-origin")
