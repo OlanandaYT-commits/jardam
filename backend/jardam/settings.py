@@ -30,6 +30,9 @@ SECRET_KEY = env("SECRET_KEY", default=DEV_SECRET_KEY)
 DEBUG = env("DEBUG")
 
 ALLOWED_HOSTS = env("ALLOWED_HOSTS")
+# Render сам сообщает адрес сервиса.
+if env("RENDER_EXTERNAL_HOSTNAME", default=""):
+    ALLOWED_HOSTS.append(env("RENDER_EXTERNAL_HOSTNAME"))
 
 if DEBUG:
     # Разработка: эмулятор Android ходит на 10.0.2.2, телефон — на IP компьютера
@@ -78,6 +81,10 @@ if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+    # Собранный сайт (web/dist) отдаётся с того же адреса, что и API.
+    if env("WEB_DIST", default=""):
+        WHITENOISE_ROOT = env("WEB_DIST")
+        WHITENOISE_INDEX_FILE = True
 
 AUTH_USER_MODEL = "accounts.User"
 
@@ -115,6 +122,12 @@ DATABASES = {
         "OPTIONS": {"sslmode": env("DB_SSLMODE", default="prefer")},
     }
 }
+
+
+# Одна строка подключения вместо DB_* (так её отдаёт Render).
+if env("DATABASE_URL", default="") and not env("DB_HOST", default=""):
+    url = env.db_url("DATABASE_URL")
+    DATABASES["default"].update({k: url[k] for k in ("NAME", "USER", "PASSWORD", "HOST", "PORT")})
 
 
 # Password validation
