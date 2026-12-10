@@ -102,14 +102,15 @@ WSGI_APPLICATION = "jardam.wsgi.application"
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
+# DB_* из .env; PG* — их сама задаёт интеграция облачной базы (Neon).
 DATABASES = {
     "default": {
         "ENGINE": "django.contrib.gis.db.backends.postgis",
-        "NAME": env("DB_NAME", default="rescue"),
-        "USER": env("DB_USER", default="rescue"),
-        "PASSWORD": env("DB_PASSWORD", default="rescue"),
-        "HOST": env("DB_HOST", default="127.0.0.1"),
-        "PORT": env("DB_PORT", default="5432"),
+        "NAME": env("DB_NAME", default=env("PGDATABASE", default="rescue")),
+        "USER": env("DB_USER", default=env("PGUSER", default="rescue")),
+        "PASSWORD": env("DB_PASSWORD", default=env("PGPASSWORD", default="rescue")),
+        "HOST": env("DB_HOST", default=env("PGHOST", default="127.0.0.1")),
+        "PORT": env("DB_PORT", default=env("PGPORT", default="5432")),
         # Облачной базе нужен require.
         "OPTIONS": {"sslmode": env("DB_SSLMODE", default="prefer")},
     }

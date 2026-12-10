@@ -80,7 +80,7 @@ API собирается из `Dockerfile.vercel`: GeoDjango нужны сист
 | `DEMO_LOGIN_CODE` | свой код, не короче 6 цифр |
 | `ALLOWED_HOSTS` | домен проекта API, например `jardam-api.vercel.app` |
 | `CORS_ALLOWED_ORIGINS` | адрес сайта с `https://` и без `/` в конце |
-| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | из панели базы |
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | из панели базы; не нужны, если интеграция Neon сама задала `PGHOST`, `PGUSER` и т. д. |
 | `DB_SSLMODE` | `require` |
 
 `DEBUG=False` и `NUM_PROXIES=1` уже заданы в образе.
