@@ -16,10 +16,10 @@ services:
       retries: 10
 
   api:
-    build: .
+    build: ./backend
     command: python manage.py runserver 0.0.0.0:8000
     volumes:
-      - .:/app
+      - ./backend:/app
     ports:
       - "8001:8000"
     depends_on:
