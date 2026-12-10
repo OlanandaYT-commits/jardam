@@ -28,8 +28,10 @@ DEBUG = env("DEBUG")
 
 ALLOWED_HOSTS = env("ALLOWED_HOSTS")
 
-if DEBUG and "testserver" not in ALLOWED_HOSTS:
-    ALLOWED_HOSTS = [*ALLOWED_HOSTS, "testserver"]
+if DEBUG:
+    # Разработка: эмулятор Android ходит на 10.0.2.2, телефон — на IP компьютера
+    # в Wi-Fi. В проде DEBUG=False и работает только ALLOWED_HOSTS из .env.
+    ALLOWED_HOSTS = ["*"]
 
 
 # Application definition
