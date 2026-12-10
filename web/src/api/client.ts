@@ -41,17 +41,21 @@ async function refreshAccess(): Promise<boolean> {
   return true;
 }
 
+// Тело запроса можно прочитать один раз, поэтому для повтора держим копию
+const copies = new WeakMap<Request, Request>();
+
 const auth: Middleware = {
   onRequest({ request }) {
     const access = tokens.access;
     if (access) request.headers.set("Authorization", `Bearer ${access}`);
+    copies.set(request, request.clone());
     return request;
   },
   async onResponse({ request, response }) {
     // Протух access: один раз обновляем и повторяем запрос
     if (response.status !== 401 || request.headers.get("X-Retried")) return response;
     if (!(await refreshAccess())) return response;
-    const retry = new Request(request, { headers: new Headers(request.headers) });
+    const retry = copies.get(request) ?? request;
     retry.headers.set("Authorization", `Bearer ${tokens.access}`);
     retry.headers.set("X-Retried", "1");
     return fetch(retry);

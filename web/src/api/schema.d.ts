@@ -334,6 +334,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sos/mine/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description GET /api/v1/sos/mine/ — статус своего последнего SOS за сутки. */
+        get: operations["v1_sos_mine_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/subscriptions/": {
         parameters: {
             query?: never;
@@ -485,6 +502,29 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        SOSMine: {
+            signal: components["schemas"]["SOSStatus"] | null;
+        };
+        /** @description Что автор SOS узнаёт о своём сигнале. Без координат и описания. */
+        SOSStatus: {
+            /** Format: uuid */
+            incident_id: string;
+            /** Format: date-time */
+            created_at: string;
+            state: components["schemas"]["StateEnum"];
+            /** @description Служба, принявшая сигнал */
+            accepted_by: string | null;
+            /** Format: date-time */
+            accepted_at: string | null;
+        };
+        /**
+         * @description * `sent` - sent
+         *     * `accepted` - accepted
+         *     * `in_progress` - in_progress
+         *     * `closed` - closed
+         * @enum {string}
+         */
+        StateEnum: "sent" | "accepted" | "in_progress" | "closed";
         /**
          * @description * `sent` - Отправлено
          *     * `ack` - Подтверждено
@@ -1063,6 +1103,25 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    v1_sos_mine_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SOSMine"];
                 };
             };
         };
