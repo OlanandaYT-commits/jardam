@@ -86,11 +86,20 @@ curl -s -X POST http://127.0.0.1:8001/api/v1/auth/login/ \
 `access` живёт 60 минут, `refresh` 7 дней (`JWT_ACCESS_MINUTES`, `JWT_REFRESH_DAYS`).
 Новый `access` берётся через `POST /api/v1/auth/refresh/ {refresh}`.
 
+## Аккаунты
+
+- **Жители** регистрируются сами и задают личный пароль (не короче 8 символов, не только цифры).
+- **Службы** не регистрируются: администратор заводит их в `/admin/` → Users → Add,
+  с ролью «Ведомство» и своей службой в поле agency.
+- Демо-пользователи из `seed_demo` входят по общему `DEMO_LOGIN_CODE`.
+
+Смены и восстановления пароля пока нет: пароль меняет администратор в `/admin/`.
+
 ## Основные эндпоинты
 
 ```
-POST /api/v1/auth/register/        {phone, display_name}
-POST /api/v1/auth/login/           {phone, code}        # code обязателен
+POST /api/v1/auth/register/        {phone, password, display_name}   # только жители
+POST /api/v1/auth/login/           {phone, code}        # code = пароль
 POST /api/v1/auth/refresh/         {refresh}
 GET  /api/v1/auth/me/
 GET  /api/v1/health/               # API и БД живы?
