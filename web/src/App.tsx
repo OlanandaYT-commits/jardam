@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { isOperator, useAuth } from "./auth";
+import { ROLE_LABELS } from "./labels";
 import { ConsolePage } from "./pages/ConsolePage";
 import { LoginPage } from "./pages/LoginPage";
 import { MapPage } from "./pages/MapPage";
@@ -17,7 +18,7 @@ export function App() {
 
   return (
     <div className="app">
-      <header>
+      <header className="topbar">
         <strong className="logo">Jardam</strong>
         <nav>
           <button className={current === "map" ? "active" : ""} onClick={() => setPage("map")}>
@@ -32,8 +33,9 @@ export function App() {
         <div className="grow" />
         {user ? (
           <>
-            <span className="hint">
-              {user.agency_name || user.username} · {user.role}
+            <span className="who">
+              <b>{user.agency_name || user.first_name || user.username}</b>
+              {ROLE_LABELS[user.role ?? ""]}
             </span>
             <button onClick={logout}>Выйти</button>
           </>
@@ -45,7 +47,7 @@ export function App() {
       </header>
       <main>
         {current === "login" && !user && <LoginPage onDone={() => setPage("map")} />}
-        {current === "map" && <MapPage />}
+        {current === "map" && <MapPage onLogin={() => setPage("login")} />}
         {current === "console" && <ConsolePage />}
       </main>
     </div>

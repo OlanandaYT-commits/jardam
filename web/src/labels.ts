@@ -26,6 +26,25 @@ export const STATUS_ACTIONS: [string, string][] = [
   ["false_alarm", "Ложный вызов"],
 ];
 
+export const ROLE_LABELS: Record<string, string> = {
+  citizen: "Житель",
+  agency: "Служба",
+  admin: "Администратор",
+};
+
+export const EMERGENCY_NUMBERS: [string, string][] = [
+  ["101", "пожарные"],
+  ["102", "милиция"],
+  ["103", "скорая"],
+  ["112", "спасатели"],
+];
+
+/** Секунды в «0:45», «12:03» или «2 ч». */
+export function formatDuration(seconds: number): string {
+  if (seconds >= 3600) return `${Math.floor(seconds / 3600)} ч`;
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
 /** Бишкек, площадь Ала-Тоо */
 export const CITY_CENTER: [number, number] = [42.874621, 74.612204];
 

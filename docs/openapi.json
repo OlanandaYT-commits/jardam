@@ -319,7 +319,7 @@
         "/api/v1/auth/login/": {
             "post": {
                 "operationId": "v1_auth_login_create",
-                "description": "Демо-логин: телефон/username + код (по умолчанию 0000).",
+                "description": "Вход: телефон/username + пароль (поле code).",
                 "tags": [
                     "v1"
                 ],
@@ -1232,8 +1232,8 @@
                     },
                     "code": {
                         "type": "string",
-                        "description": "Код из SMS. В демо: DEMO_LOGIN_CODE (0000)",
-                        "maxLength": 32
+                        "description": "Пароль. У демо-пользователей это DEMO_LOGIN_CODE",
+                        "maxLength": 128
                     }
                 },
                 "required": [
@@ -1243,10 +1243,17 @@
             },
             "Register": {
                 "type": "object",
+                "description": "Регистрация только для жителей. Аккаунты служб заводит администратор в /admin/.",
                 "properties": {
                     "phone": {
                         "type": "string",
                         "maxLength": 32
+                    },
+                    "password": {
+                        "type": "string",
+                        "writeOnly": true,
+                        "description": "Личный пароль: не короче 8 символов и не только цифры",
+                        "maxLength": 128
                     },
                     "display_name": {
                         "type": "string",
@@ -1254,6 +1261,7 @@
                     }
                 },
                 "required": [
+                    "password",
                     "phone"
                 ]
             },
