@@ -10,6 +10,7 @@ from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from audit.models import AuditLog
@@ -184,6 +185,8 @@ class IncidentDetailView(APIView):
 
 class IncidentCreateView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "reports"
 
     @extend_schema(request=IncidentCreateSerializer, responses={201: OpenApiTypes.OBJECT})
     def post(self, request):
@@ -198,6 +201,8 @@ class IncidentCreateView(APIView):
 
 class ReportCreateView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "reports"
 
     @extend_schema(request=ReportCreateSerializer, responses={201: OpenApiTypes.OBJECT})
     def post(self, request):
@@ -214,6 +219,8 @@ class SOSView(APIView):
     """SOS -> скрытый инцидент + dispatch ближайшим ведомствам. Без авто-наряда."""
 
     permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "sos"
 
     @extend_schema(request=SOSSerializer, responses={201: OpenApiTypes.OBJECT})
     def post(self, request):

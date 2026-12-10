@@ -4,6 +4,7 @@ Django settings for jardam project.
 Карта ЧС + панель служб.
 """
 
+import sys
 from datetime import timedelta
 from pathlib import Path
 
@@ -157,7 +158,25 @@ REST_FRAMEWORK = {
     ),
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_PAGINATION_CLASS": None,
+    "EXCEPTION_HANDLER": "jardam.exceptions.exception_handler",
+    # Лимиты на «записывающие» запросы (ScopedRateThrottle в нужных view).
+    # Считаются по пользователю, а для анонимов (вход/регистрация) — по IP.
+    # Счётчики лежат в кэше Django (по умолчанию в памяти процесса).
+    "DEFAULT_THROTTLE_RATES": {
+        "auth": env("THROTTLE_AUTH", default="20/min"),
+        "reports": env("THROTTLE_REPORTS", default="10/min"),
+        "sos": env("THROTTLE_SOS", default="5/min"),
+    },
+    # Сколько прокси (nginx и т. п.) перед Django: нужно, чтобы взять IP клиента из X-Forwarded-For.
+    "NUM_PROXIES": env.int("NUM_PROXIES", default=None),
 }
+
+# В тестах лимиты выключены: все запросы идут с одного IP и упирались бы в лимит.
+# Сам троттлинг проверяется отдельным тестом с подменёнными лимитами.
+if sys.argv[1:2] == ["test"]:
+    REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {
+        scope: None for scope in REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]
+    }
 
 
 SIMPLE_JWT = {
