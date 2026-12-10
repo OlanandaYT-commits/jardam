@@ -9,7 +9,14 @@ interface AuthState {
   user: User | null;
   loading: boolean;
   login: (phone: string, code: string) => Promise<string | null>;
+  register: (phone: string, password: string, name: string) => Promise<string | null>;
   logout: () => void;
+}
+
+/** Тексты ошибок DRF: {detail} или {поле: [сообщения]}. */
+function errorText(error: unknown): string {
+  if (!error || typeof error !== "object") return "";
+  return Object.values(error).flat().join(" ");
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -32,8 +39,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(async (phone: string, code: string) => {
     const { data, response } = await api.POST("/api/v1/auth/login/", { body: { phone, code } });
     if (!response.ok || !data) {
-      return response.status === 401 ? "Неверный телефон или код" : "Не удалось войти";
+      return response.status === 401 ? "Неверный телефон или пароль" : "Не удалось войти";
     }
+    const payload = data as unknown as { user: User; access: string; refresh: string };
+    tokens.set(payload.access, payload.refresh);
+    setUser(payload.user);
+    return null;
+  }, []);
+
+  const register = useCallback(async (phone: string, password: string, name: string) => {
+    const { data, error, response } = await api.POST("/api/v1/auth/register/", {
+      body: { phone, password, display_name: name },
+    });
+    if (!response.ok || !data) return errorText(error) || "Не удалось зарегистрироваться";
     const payload = data as unknown as { user: User; access: string; refresh: string };
     tokens.set(payload.access, payload.refresh);
     setUser(payload.user);
@@ -45,7 +63,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, []);
 
-  return <AuthContext.Provider value={{ user, loading, login, logout }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, loading, login, register, logout }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {
