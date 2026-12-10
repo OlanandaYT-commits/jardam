@@ -70,6 +70,8 @@ API собирается из `Dockerfile.vercel`: GeoDjango нужны сист
 
 1. **База.** Любой PostgreSQL с PostGIS, доступный из интернета (например, Neon из Vercel Marketplace).
 2. **Проект.** Импортируйте репозиторий в Vercel, Root Directory — `backend`.
+   Если в логе сборки видно, что Vercel собирает проект как Django, а не из `Dockerfile.vercel`,
+   выберите для проекта пресет Container.
 3. **Переменные окружения проекта:**
 
 | Переменная | Значение |
