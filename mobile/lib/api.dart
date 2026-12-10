@@ -125,9 +125,12 @@ class Api {
     return AppUser.fromJson(data['user'] as Map<String, dynamic>);
   }
 
-  Future<AppUser> register(String phone, String name) async {
-    final data =
-        await _send('POST', '/auth/register/', body: {'phone': phone, 'display_name': name}) as Map<String, dynamic>;
+  Future<AppUser> register(String phone, String password, String name) async {
+    final data = await _send(
+      'POST',
+      '/auth/register/',
+      body: {'phone': phone, 'password': password, 'display_name': name},
+    ) as Map<String, dynamic>;
     await _saveTokens(data['access'] as String, data['refresh'] as String);
     return AppUser.fromJson(data['user'] as Map<String, dynamic>);
   }
