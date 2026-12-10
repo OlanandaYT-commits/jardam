@@ -3,6 +3,8 @@ from datetime import datetime
 from django.contrib.gis.geos import Point, Polygon
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -52,6 +54,19 @@ def parse_bbox(value):
 class IncidentFeatureCollectionView(APIView):
     """GET /api/v1/incidents — GeoJSON FeatureCollection с фильтрами."""
 
+    @extend_schema(
+        operation_id="incidents_list",
+        parameters=[
+            OpenApiParameter("bbox", OpenApiTypes.STR, description="minLon,minLat,maxLon,maxLat"),
+            OpenApiParameter("from", OpenApiTypes.DATETIME, description="occurred_at >= from"),
+            OpenApiParameter("to", OpenApiTypes.DATETIME, description="occurred_at <= to"),
+            OpenApiParameter("since", OpenApiTypes.DATETIME, description="updated_at >= since (polling)"),
+            OpenApiParameter("categories", OpenApiTypes.STR, description="fire,flood,accident"),
+            OpenApiParameter("status", OpenApiTypes.STR, description="new,verified,in_progress"),
+            OpenApiParameter("limit", OpenApiTypes.INT),
+        ],
+        responses={200: OpenApiTypes.OBJECT},
+    )
     def get(self, request):
         role = role_of(request.user)
         qs = Incident.objects.visible_to(role)
@@ -95,6 +110,7 @@ class IncidentFeatureCollectionView(APIView):
 
 
 class IncidentDetailView(APIView):
+    @extend_schema(operation_id="incidents_detail", responses={200: OpenApiTypes.OBJECT})
     def get(self, request, pk):
         role = role_of(request.user)
         incident = get_object_or_404(Incident.objects.visible_to(role), pk=pk)
@@ -104,6 +120,7 @@ class IncidentDetailView(APIView):
 class IncidentCreateView(APIView):
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(request=IncidentCreateSerializer, responses={201: OpenApiTypes.OBJECT})
     def post(self, request):
         serializer = IncidentCreateSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
@@ -117,6 +134,7 @@ class IncidentCreateView(APIView):
 class ReportCreateView(APIView):
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(request=ReportCreateSerializer, responses={201: OpenApiTypes.OBJECT})
     def post(self, request):
         serializer = ReportCreateSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
@@ -132,6 +150,7 @@ class SOSView(APIView):
 
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(request=SOSSerializer, responses={201: OpenApiTypes.OBJECT})
     def post(self, request):
         from agencies.models import Agency, Dispatch
 

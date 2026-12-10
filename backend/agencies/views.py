@@ -1,5 +1,7 @@
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
 from rest_framework import status as http_status
 from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
@@ -37,6 +39,7 @@ def agency_queryset(user):
 class AgencyIncidentListView(APIView):
     permission_classes = [IsAgencyOrAdmin]
 
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
     def get(self, request):
         qs = agency_queryset(request.user)
 
@@ -64,6 +67,7 @@ class AgencyIncidentListView(APIView):
 class AgencyAckView(APIView):
     permission_classes = [IsAgencyOrAdmin]
 
+    @extend_schema(request=None, responses={200: OpenApiTypes.OBJECT})
     def post(self, request, pk):
         incident = get_object_or_404(agency_queryset(request.user), pk=pk)
         dispatch = incident.dispatches.order_by("created_at").first()
@@ -102,6 +106,7 @@ class AgencyStatusView(APIView):
         Incident.Status.FALSE_ALARM,
     }
 
+    @extend_schema(request=OpenApiTypes.OBJECT, responses={200: OpenApiTypes.OBJECT})
     def post(self, request, pk):
         incident = get_object_or_404(agency_queryset(request.user), pk=pk)
         new_status = request.data.get("status")
@@ -132,6 +137,7 @@ class AgencyStatusView(APIView):
 class AgencyStatsView(APIView):
     permission_classes = [IsAgencyOrAdmin]
 
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
     def get(self, request):
         qs = agency_queryset(request.user)
         now = timezone.now()
@@ -162,6 +168,7 @@ class AgencyStatsView(APIView):
 class DispatchListView(APIView):
     permission_classes = [IsAgencyOrAdmin]
 
+    @extend_schema(responses=DispatchSerializer(many=True))
     def get(self, request):
         qs = Dispatch.objects.select_related("agency", "incident")
         if not (request.user.is_superuser or request.user.role == "admin"):
