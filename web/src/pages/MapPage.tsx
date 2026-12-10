@@ -14,6 +14,7 @@ type Alert = components["schemas"]["Alert"];
 export function MapPage({ onLogin }: { onLogin: () => void }) {
   const { user } = useAuth();
   const [incidents, setIncidents] = useState<IncidentFeature[]>([]);
+  const [loaded, setLoaded] = useState(false); // пока ответа нет, нельзя писать «здесь тихо»
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [bbox, setBbox] = useState<string | null>(null);
   const [categories, setCategories] = useState<string[]>([]);
@@ -30,7 +31,10 @@ export function MapPage({ onLogin }: { onLogin: () => void }) {
       api.GET("/api/v1/incidents/", { params: { query } }),
       api.GET("/api/v1/alerts/"),
     ]);
-    if (inc.data) setIncidents((inc.data as unknown as FeatureCollection).features);
+    if (inc.data) {
+      setIncidents((inc.data as unknown as FeatureCollection).features);
+      setLoaded(true);
+    }
     if (al.data) setAlerts(al.data);
   };
   usePolling(load, 10_000, [bbox, categories.join(",")]);
@@ -74,8 +78,8 @@ export function MapPage({ onLogin }: { onLogin: () => void }) {
         </div>
 
         <section>
-          <h2>События на карте: {incidents.length}</h2>
-          {incidents.length === 0 && <p className="hint">Здесь тихо. Отодвиньте карту или снимите фильтр.</p>}
+          <h2>{loaded ? `События на карте: ${incidents.length}` : "Загружаем события…"}</h2>
+          {loaded && incidents.length === 0 && <p className="hint">Здесь тихо. Отодвиньте карту или снимите фильтр.</p>}
           <ul className="list">
             {incidents.map((f) => (
               <li key={f.id} className={f.id === selectedId ? "selected" : ""}>

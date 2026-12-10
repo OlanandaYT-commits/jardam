@@ -16,6 +16,7 @@ const ACTIVE = "new,verified,in_progress";
 export function ConsolePage() {
   const { user } = useAuth();
   const [incidents, setIncidents] = useState<IncidentFeature[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [dispatches, setDispatches] = useState<Dispatch[]>([]);
   const [stats, setStats] = useState<AgencyStats | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -28,7 +29,10 @@ export function ConsolePage() {
       api.GET("/api/v1/agency/dispatches/"),
       api.GET("/api/v1/agency/stats/"),
     ]);
-    if (inc.data) setIncidents((inc.data as unknown as FeatureCollection).features);
+    if (inc.data) {
+      setIncidents((inc.data as unknown as FeatureCollection).features);
+      setLoaded(true);
+    }
     if (disp.data) setDispatches(disp.data);
     if (st.data) setStats(st.data as unknown as AgencyStats);
   };
@@ -73,12 +77,12 @@ export function ConsolePage() {
 
         <section>
           <div className="row between">
-            <h2>Очередь: {incidents.length}</h2>
+            <h2>{loaded ? `Очередь: ${incidents.length}` : "Загружаем очередь…"}</h2>
             <label className="hint">
               <input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} /> показать закрытые
             </label>
           </div>
-          {incidents.length === 0 && <p className="hint">Новых сигналов нет.</p>}
+          {loaded && incidents.length === 0 && <p className="hint">Новых сигналов нет.</p>}
           <ul className="list">
             {incidents.map((f) => {
               const d = myDispatch.get(f.id);
