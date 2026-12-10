@@ -5,6 +5,7 @@ import type { components } from "../api/schema";
 import type { FeatureCollection, IncidentFeature } from "../api/types";
 import { useAuth } from "../auth";
 import { type AlertArea, IncidentMap } from "../components/IncidentMap";
+import { SosButton, SosCard, useSos } from "../components/Sos";
 import { CATEGORIES, CATEGORY_COLORS, EMERGENCY_NUMBERS, timeAgo } from "../labels";
 import { usePolling } from "../usePolling";
 
@@ -20,8 +21,10 @@ export function MapPage({ onLogin }: { onLogin: () => void }) {
   const [categories, setCategories] = useState<string[]>([]);
   const [draft, setDraft] = useState<{ lat: number; lon: number } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [picking, setPicking] = useState(false);
+  const [picking, setPicking] = useState<"report" | "sos" | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const citizen = !user || user.role === "citizen"; // службам SOS ни к чему
+  const sos = useSos(user && citizen ? user.id : null);
 
   const load = async () => {
     const query: Record<string, string> = {};
@@ -110,8 +113,9 @@ export function MapPage({ onLogin }: { onLogin: () => void }) {
           onBoundsChange={setBbox}
           onMapClick={(lat, lon) => {
             if (!user) return;
-            setPicking(false);
-            setDraft({ lat, lon });
+            setPicking(null);
+            if (picking === "sos") void sos.send(lat, lon);
+            else setDraft({ lat, lon });
           }}
         />
 
@@ -128,15 +132,38 @@ export function MapPage({ onLogin }: { onLogin: () => void }) {
           </div>
         )}
 
-        {!draft && !picking && (
-          <button className="primary fab" onClick={() => (user ? setPicking(true) : onLogin())}>
-            {user ? "Сообщить о происшествии" : "Войти и сообщить"}
-          </button>
-        )}
-        {picking && (
-          <div className="fab prompt">
-            Нажмите на карту, где это случилось
-            <button onClick={() => setPicking(false)}>Отмена</button>
+        {!draft && (
+          <div className="actions">
+            {message && (
+              <button className="toast" onClick={() => setMessage(null)}>
+                {message}
+              </button>
+            )}
+            {picking ? (
+              <div className="prompt">
+                {picking === "sos" ? "Нажмите на карту, где вы" : "Нажмите на карту, где это случилось"}
+                <button onClick={() => setPicking(null)}>Отмена</button>
+              </div>
+            ) : (
+              <>
+                {citizen && (
+                  <SosCard
+                    sos={sos}
+                    onLogin={onLogin}
+                    onPickOnMap={() => {
+                      sos.cancel();
+                      setPicking("sos");
+                    }}
+                  />
+                )}
+                <div className="actions-row">
+                  {citizen && !sos.active && !sos.step && <SosButton onFire={sos.start} />}
+                  <button className="report" onClick={() => (user ? setPicking("report") : onLogin())}>
+                    {user ? "Сообщить о происшествии" : "Войти и сообщить"}
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         )}
         {draft && user && (
@@ -149,11 +176,6 @@ export function MapPage({ onLogin }: { onLogin: () => void }) {
             }}
             onCancel={() => setDraft(null)}
           />
-        )}
-        {message && (
-          <button className="toast" onClick={() => setMessage(null)}>
-            {message}
-          </button>
         )}
       </div>
     </div>

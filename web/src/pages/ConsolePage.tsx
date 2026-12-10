@@ -12,6 +12,9 @@ type Dispatch = components["schemas"]["Dispatch"];
 
 const ACTIVE = "new,verified,in_progress";
 
+const isOpenSos = (f: IncidentFeature) =>
+  f.properties.category === "sos" && f.properties.status !== "resolved" && f.properties.status !== "false_alarm";
+
 /** Пульт ведомства: очередь сигналов, SLA, подтверждение и смена статуса. */
 export function ConsolePage() {
   const { user } = useAuth();
@@ -50,6 +53,8 @@ export function ConsolePage() {
   }, [dispatches, user?.agency]);
 
   const selected = incidents.find((f) => f.id === selectedId) ?? null;
+  // SOS всегда наверху, остальное — в порядке сервера (свежие первыми)
+  const queue = [...incidents].sort((a, b) => Number(isOpenSos(b)) - Number(isOpenSos(a)));
 
   const act = async (id: string, action: "ack" | string) => {
     if (action === "ack") {
@@ -84,10 +89,10 @@ export function ConsolePage() {
           </div>
           {loaded && incidents.length === 0 && <p className="hint">Новых сигналов нет.</p>}
           <ul className="list">
-            {incidents.map((f) => {
+            {queue.map((f) => {
               const d = myDispatch.get(f.id);
               return (
-                <li key={f.id} className={f.id === selectedId ? "selected" : ""}>
+                <li key={f.id} className={[f.id === selectedId && "selected", isOpenSos(f) && "urgent"].filter(Boolean).join(" ")}>
                   <button onClick={() => setSelectedId(f.id)}>
                     {d && <Sla dispatch={d} now={now} />}
                     <span className="bar" style={{ background: CATEGORY_COLORS[f.properties.category] }} />
