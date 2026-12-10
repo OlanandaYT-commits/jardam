@@ -5,7 +5,7 @@ import type { components } from "../api/schema";
 import type { AgencyStats, FeatureCollection, IncidentFeature } from "../api/types";
 import { useAuth } from "../auth";
 import { IncidentMap } from "../components/IncidentMap";
-import { CATEGORY_COLORS, STATUS_ACTIONS, timeAgo } from "../labels";
+import { CATEGORY_COLORS, formatDuration, STATUS_ACTIONS, timeAgo } from "../labels";
 import { usePolling } from "../usePolling";
 
 type Dispatch = components["schemas"]["Dispatch"];
@@ -16,6 +16,7 @@ const ACTIVE = "new,verified,in_progress";
 export function ConsolePage() {
   const { user } = useAuth();
   const [incidents, setIncidents] = useState<IncidentFeature[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [dispatches, setDispatches] = useState<Dispatch[]>([]);
   const [stats, setStats] = useState<AgencyStats | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -28,7 +29,10 @@ export function ConsolePage() {
       api.GET("/api/v1/agency/dispatches/"),
       api.GET("/api/v1/agency/stats/"),
     ]);
-    if (inc.data) setIncidents((inc.data as unknown as FeatureCollection).features);
+    if (inc.data) {
+      setIncidents((inc.data as unknown as FeatureCollection).features);
+      setLoaded(true);
+    }
     if (disp.data) setDispatches(disp.data);
     if (st.data) setStats(st.data as unknown as AgencyStats);
   };
@@ -63,52 +67,65 @@ export function ConsolePage() {
     <div className="layout">
       <aside className="sidebar">
         {stats && (
-          <section className="stats">
+          <dl className="stats">
             <Stat label="Новые" value={stats.new} />
             <Stat label="В работе" value={stats.in_progress} />
             <Stat label="Закрыто" value={stats.resolved} />
-            <Stat label="Просрочено SLA" value={stats.overdue} danger={stats.overdue > 0} />
-          </section>
+            <Stat label="Просрочено" value={stats.overdue} danger={stats.overdue > 0} />
+          </dl>
         )}
 
         <section>
           <div className="row between">
-            <h3>Очередь ({incidents.length})</h3>
+            <h2>{loaded ? `Очередь: ${incidents.length}` : "Загружаем очередь…"}</h2>
             <label className="hint">
-              <input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} /> закрытые
+              <input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} /> показать закрытые
             </label>
           </div>
+          {loaded && incidents.length === 0 && <p className="hint">Новых сигналов нет.</p>}
           <ul className="list">
             {incidents.map((f) => {
               const d = myDispatch.get(f.id);
               return (
-                <li key={f.id} className={f.id === selectedId ? "selected" : ""} onClick={() => setSelectedId(f.id)}>
-                  <span className="dot" style={{ background: CATEGORY_COLORS[f.properties.category] }} />
-                  <div className="grow">
-                    <strong>{f.properties.title || f.properties.category_label}</strong>
-                    <small>
-                      {f.properties.status_label} · {timeAgo(f.properties.occurred_at)}
-                    </small>
-                  </div>
-                  {d && <Sla dispatch={d} now={now} />}
+                <li key={f.id} className={f.id === selectedId ? "selected" : ""}>
+                  <button onClick={() => setSelectedId(f.id)}>
+                    {d && <Sla dispatch={d} now={now} />}
+                    <span className="bar" style={{ background: CATEGORY_COLORS[f.properties.category] }} />
+                    <span className="grow">
+                      <strong>{f.properties.title || f.properties.category_label}</strong>
+                      <span className="meta">
+                        <span>{f.properties.status_label}</span>
+                        <span>{timeAgo(f.properties.occurred_at)}</span>
+                      </span>
+                    </span>
+                  </button>
                 </li>
               );
             })}
           </ul>
         </section>
+      </aside>
+
+      <div className="stage">
+        <IncidentMap incidents={incidents} selectedId={selectedId} onSelect={setSelectedId} />
 
         {selected && (
-          <section className="card">
-            <h3>{selected.properties.title || selected.properties.category_label}</h3>
+          <section className="sheet">
+            <div className="row between">
+              <h2 className="grow">{selected.properties.title || selected.properties.category_label}</h2>
+              <button onClick={() => setSelectedId(null)}>Свернуть</button>
+            </div>
             <p>{selected.properties.description || "Без описания"}</p>
-            <small>
-              {selected.properties.category_label} · {selected.properties.status_label} · сообщений:{" "}
-              {selected.properties.report_count} · уверенность {Math.round(selected.properties.confidence * 100)}%
-            </small>
-            <small>
-              {selected.geometry.coordinates[1].toFixed(5)}, {selected.geometry.coordinates[0].toFixed(5)} (точно)
-            </small>
-            <div className="row wrap">
+            <div className="meta">
+              <span>{selected.properties.category_label}</span>
+              <span>{selected.properties.status_label}</span>
+              <span>Сообщений: {selected.properties.report_count}</span>
+              <span>Уверенность: {Math.round(selected.properties.confidence * 100)}%</span>
+              <span>
+                Точное место: {selected.geometry.coordinates[1].toFixed(5)}, {selected.geometry.coordinates[0].toFixed(5)}
+              </span>
+            </div>
+            <div className="row">
               {!myDispatch.get(selected.id)?.ack_at && (
                 <button className="primary" onClick={() => act(selected.id, "ack")}>
                   Принять сигнал
@@ -122,27 +139,29 @@ export function ConsolePage() {
             </div>
           </section>
         )}
-      </aside>
-
-      <IncidentMap incidents={incidents} selectedId={selectedId} onSelect={setSelectedId} />
+      </div>
     </div>
   );
 }
 
 function Stat({ label, value, danger }: { label: string; value: number; danger?: boolean }) {
   return (
-    <div className={danger ? "stat danger" : "stat"}>
-      <b>{value}</b>
-      <span>{label}</span>
+    <div className={danger ? "danger" : ""}>
+      <dt>{label}</dt>
+      <dd>{value}</dd>
     </div>
   );
 }
 
 function Sla({ dispatch, now }: { dispatch: Dispatch; now: number }) {
-  if (dispatch.ack_at) return <span className="badge ok">принят</span>;
-  if (dispatch.closed_at) return <span className="badge">закрыт</span>;
+  if (dispatch.ack_at) return <span className="timer done">принят</span>;
+  if (dispatch.closed_at) return <span className="timer done">закрыт</span>;
   if (!dispatch.sla_deadline) return null;
   const left = Math.round((new Date(dispatch.sla_deadline).getTime() - now) / 1000);
-  if (left < 0) return <span className="badge danger">просрочен {Math.abs(left)} с</span>;
-  return <span className="badge warn">{left} с</span>;
+  return (
+    <span className={left < 0 ? "timer late" : "timer wait"}>
+      {formatDuration(Math.abs(left))}
+      <small>{left < 0 ? "просрочен" : "осталось"}</small>
+    </span>
+  );
 }

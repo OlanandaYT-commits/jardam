@@ -5,20 +5,23 @@ import type { components } from "../api/schema";
 import type { FeatureCollection, IncidentFeature } from "../api/types";
 import { useAuth } from "../auth";
 import { type AlertArea, IncidentMap } from "../components/IncidentMap";
-import { CATEGORIES, CATEGORY_COLORS, timeAgo } from "../labels";
+import { CATEGORIES, CATEGORY_COLORS, EMERGENCY_NUMBERS, timeAgo } from "../labels";
 import { usePolling } from "../usePolling";
 
 type Alert = components["schemas"]["Alert"];
 
 /** Публичная карта: то, что видит гражданин (сервер уже скрыл лишнее и сдвинул точки). */
-export function MapPage() {
+export function MapPage({ onLogin }: { onLogin: () => void }) {
   const { user } = useAuth();
   const [incidents, setIncidents] = useState<IncidentFeature[]>([]);
+  const [loaded, setLoaded] = useState(false); // пока ответа нет, нельзя писать «здесь тихо»
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [bbox, setBbox] = useState<string | null>(null);
   const [categories, setCategories] = useState<string[]>([]);
   const [draft, setDraft] = useState<{ lat: number; lon: number } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const load = async () => {
     const query: Record<string, string> = {};
@@ -28,7 +31,10 @@ export function MapPage() {
       api.GET("/api/v1/incidents/", { params: { query } }),
       api.GET("/api/v1/alerts/"),
     ]);
-    if (inc.data) setIncidents((inc.data as unknown as FeatureCollection).features);
+    if (inc.data) {
+      setIncidents((inc.data as unknown as FeatureCollection).features);
+      setLoaded(true);
+    }
     if (al.data) setAlerts(al.data);
   };
   usePolling(load, 10_000, [bbox, categories.join(",")]);
@@ -38,7 +44,7 @@ export function MapPage() {
       alerts.flatMap((a) => {
         const area = a.area as unknown as { coordinates: [number, number][][] } | null;
         if (!area) return [];
-        return [{ id: a.id, headline: a.headline, ring: area.coordinates[0].map(([lon, lat]) => [lat, lon]) }];
+        return [{ id: a.id, ring: area.coordinates[0].map(([lon, lat]) => [lat, lon]) }];
       }),
     [alerts],
   );
@@ -48,55 +54,91 @@ export function MapPage() {
   return (
     <div className="layout">
       <aside className="sidebar">
-        {alerts.length > 0 && (
-          <section>
-            <h3>Предупреждения</h3>
-            {alerts.map((a) => (
-              <div key={a.id} className="alert">
-                <strong>{a.headline}</strong>
-                <p>{a.description}</p>
-              </div>
-            ))}
-          </section>
-        )}
+        <nav className="numbers" aria-label="Экстренные телефоны">
+          {EMERGENCY_NUMBERS.map(([number, label]) => (
+            <a key={number} href={`tel:${number}`}>
+              <b>{number}</b>
+              <span>{label}</span>
+            </a>
+          ))}
+        </nav>
 
         <section>
-          <h3>Категории</h3>
-          <div className="chips">
-            {CATEGORIES.map(([value, label]) => (
-              <button
-                key={value}
-                className={categories.includes(value) ? "chip active" : "chip"}
-                style={{ borderColor: CATEGORY_COLORS[value] }}
-                onClick={() => toggle(value)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <h1>Что происходит в Бишкеке</h1>
+          <p className="hint">Точки показаны примерно: точный адрес видят только службы.</p>
         </section>
 
+        <div className="chips" role="group" aria-label="Показать категории">
+          {CATEGORIES.map(([value, label]) => (
+            <button key={value} className="chip" aria-pressed={categories.includes(value)} onClick={() => toggle(value)}>
+              <span className="dot" style={{ background: CATEGORY_COLORS[value] }} />
+              {label}
+            </button>
+          ))}
+        </div>
+
         <section>
-          <h3>События ({incidents.length})</h3>
-          <p className="hint">
-            {user ? "Кликните по карте, чтобы сообщить о происшествии." : "Войдите, чтобы сообщать о происшествиях."}
-            {" "}Точки показаны примерно: точный адрес видят только службы.
-          </p>
+          <h2>{loaded ? `События на карте: ${incidents.length}` : "Загружаем события…"}</h2>
+          {loaded && incidents.length === 0 && <p className="hint">Здесь тихо. Отодвиньте карту или снимите фильтр.</p>}
           <ul className="list">
             {incidents.map((f) => (
-              <li key={f.id}>
-                <span className="dot" style={{ background: CATEGORY_COLORS[f.properties.category] }} />
-                <div>
-                  <strong>{f.properties.title || f.properties.category_label}</strong>
-                  <small>
-                    {f.properties.status_label} · {timeAgo(f.properties.occurred_at)}
-                  </small>
-                </div>
+              <li key={f.id} className={f.id === selectedId ? "selected" : ""}>
+                <button onClick={() => setSelectedId(f.id)}>
+                  <span className="bar" style={{ background: CATEGORY_COLORS[f.properties.category] }} />
+                  <span>
+                    <strong>{f.properties.title || f.properties.category_label}</strong>
+                    <span className="meta">
+                      <span>{f.properties.status_label}</span>
+                      <span>{timeAgo(f.properties.occurred_at)}</span>
+                    </span>
+                  </span>
+                </button>
               </li>
             ))}
           </ul>
         </section>
+      </aside>
 
+      <div className={picking ? "stage picking" : "stage"}>
+        <IncidentMap
+          incidents={incidents}
+          alerts={alertAreas}
+          selectedId={selectedId}
+          draft={draft}
+          showRadius
+          onSelect={setSelectedId}
+          onBoundsChange={setBbox}
+          onMapClick={(lat, lon) => {
+            if (!user) return;
+            setPicking(false);
+            setDraft({ lat, lon });
+          }}
+        />
+
+        {alerts.length > 0 && (
+          <div className="banners">
+            {alerts.map((a) => (
+              <div key={a.id} className="banner" role="alert">
+                <div>
+                  <strong>{a.headline}</strong>
+                  <p>{a.description}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {!draft && !picking && (
+          <button className="primary fab" onClick={() => (user ? setPicking(true) : onLogin())}>
+            {user ? "Сообщить о происшествии" : "Войти и сообщить"}
+          </button>
+        )}
+        {picking && (
+          <div className="fab prompt">
+            Нажмите на карту, где это случилось
+            <button onClick={() => setPicking(false)}>Отмена</button>
+          </div>
+        )}
         {draft && user && (
           <ReportForm
             point={draft}
@@ -108,16 +150,12 @@ export function MapPage() {
             onCancel={() => setDraft(null)}
           />
         )}
-        {message && <div className="toast" onClick={() => setMessage(null)}>{message}</div>}
-      </aside>
-
-      <IncidentMap
-        incidents={incidents}
-        alerts={alertAreas}
-        showRadius
-        onBoundsChange={setBbox}
-        onMapClick={(lat, lon) => user && setDraft({ lat, lon })}
-      />
+        {message && (
+          <button className="toast" onClick={() => setMessage(null)}>
+            {message}
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -145,19 +183,25 @@ function ReportForm({
   };
 
   return (
-    <section className="card">
-      <h3>Сообщить о происшествии</h3>
-      <small>
-        {point.lat.toFixed(5)}, {point.lon.toFixed(5)}
-      </small>
-      <select value={category} onChange={(e) => setCategory(e.target.value)}>
-        {CATEGORIES.map(([value, label]) => (
-          <option key={value} value={value}>
-            {label}
-          </option>
-        ))}
-      </select>
-      <textarea placeholder="Что случилось?" value={description} onChange={(e) => setDescription(e.target.value)} />
+    <section className="sheet">
+      <h2>Сообщить о происшествии</h2>
+      <p className="hint">
+        Место: {point.lat.toFixed(5)}, {point.lon.toFixed(5)}
+      </p>
+      <label>
+        Что случилось
+        <select value={category} onChange={(e) => setCategory(e.target.value)}>
+          {CATEGORIES.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Подробности
+        <textarea value={description} onChange={(e) => setDescription(e.target.value)} />
+      </label>
       <div className="row">
         <button className="primary" disabled={busy} onClick={submit}>
           Отправить

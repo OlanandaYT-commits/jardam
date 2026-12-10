@@ -142,7 +142,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Демо-логин: телефон/username + код (по умолчанию 0000). */
+        /** @description Вход: телефон/username + пароль (поле code). */
         post: operations["v1_auth_login_create"];
         delete?: never;
         options?: never;
@@ -442,11 +442,14 @@ export interface components {
         };
         Login: {
             phone: string;
-            /** @description Код из SMS. В демо: DEMO_LOGIN_CODE (0000) */
+            /** @description Пароль. У демо-пользователей это DEMO_LOGIN_CODE */
             code: string;
         };
+        /** @description Регистрация только для жителей. Аккаунты служб заводит администратор в /admin/. */
         Register: {
             phone: string;
+            /** @description Личный пароль: не короче 8 символов и не только цифры */
+            password: string;
             display_name?: string;
         };
         ReportCreate: {
