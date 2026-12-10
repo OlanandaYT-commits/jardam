@@ -144,3 +144,55 @@ class ReportAndGeoFilterTests(TestCase):
 
     def test_bad_bbox_is_ignored(self):
         self.assertIn(str(self.incident.id), self.ids(bbox="nonsense"))
+
+
+class ThrottleTests(TestCase):
+    """Лимиты на запись: сверх лимита — 429, у каждого пользователя свой счётчик."""
+
+    RATES = {"auth": "2/min", "reports": "2/min", "sos": "1/min"}
+
+    def setUp(self):
+        from unittest import mock
+
+        from django.core.cache import cache
+        from rest_framework.throttling import ScopedRateThrottle
+
+        cache.clear()
+        self.addCleanup(cache.clear)
+        patcher = mock.patch.object(ScopedRateThrottle, "THROTTLE_RATES", self.RATES)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.alice = User.objects.create_user(username="t1", password="x")
+        self.bob = User.objects.create_user(username="t2", password="x")
+        self.client = APIClient()
+
+    def report(self, user):
+        self.client.force_authenticate(user)
+        return self.client.post(
+            "/api/v1/reports/",
+            {"category": "fire", "lat": 42.874621, "lon": 74.612204},
+            format="json",
+        )
+
+    def test_reports_limited_per_user(self):
+        self.assertEqual(self.report(self.alice).status_code, 201)
+        self.assertEqual(self.report(self.alice).status_code, 201)
+        self.assertEqual(self.report(self.alice).status_code, 429)
+        # у другого пользователя свой счётчик
+        self.assertEqual(self.report(self.bob).status_code, 201)
+
+    def test_sos_limited(self):
+        self.client.force_authenticate(self.alice)
+        body = {"lat": 42.874621, "lon": 74.612204}
+        self.assertEqual(self.client.post("/api/v1/sos/", body, format="json").status_code, 201)
+        response = self.client.post("/api/v1/sos/", body, format="json")
+        self.assertEqual(response.status_code, 429)
+        self.assertIn("Retry-After", response.headers)
+        self.assertIn("Слишком много запросов", response.data["detail"])
+        self.assertEqual(Incident.objects.filter(category=Incident.Category.SOS).count(), 1)
+
+    def test_login_limited_by_ip(self):
+        body = {"phone": "+996700000000", "code": "wrong"}
+        for _ in range(2):
+            self.assertNotEqual(self.client.post("/api/v1/auth/login/", body, format="json").status_code, 429)
+        self.assertEqual(self.client.post("/api/v1/auth/login/", body, format="json").status_code, 429)
