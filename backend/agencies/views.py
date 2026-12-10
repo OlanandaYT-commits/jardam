@@ -70,14 +70,19 @@ class AgencyAckView(APIView):
     @extend_schema(request=None, responses={200: OpenApiTypes.OBJECT})
     def post(self, request, pk):
         incident = get_object_or_404(agency_queryset(request.user), pk=pk)
-        dispatch = incident.dispatches.order_by("created_at").first()
-        if dispatch is None:
-            dispatch = Dispatch.objects.create(
-                incident=incident,
-                agency=request.user.agency,
-            ) if request.user.agency_id else None
+        # Подтверждаем сигнал СВОЕЙ службы, а не первый попавшийся
+        if request.user.agency_id:
+            dispatch, _ = Dispatch.objects.get_or_create(
+                incident=incident, agency_id=request.user.agency_id
+            )
+        else:
+            dispatch = (
+                incident.dispatches.filter(ack_at__isnull=True)
+                .order_by("created_at")
+                .first()
+            )
 
-        if dispatch is not None:
+        if dispatch is not None and dispatch.ack_at is None:
             dispatch.status = Dispatch.Status.ACK
             dispatch.ack_at = timezone.now()
             dispatch.save(update_fields=["status", "ack_at"])
@@ -119,7 +124,7 @@ class AgencyStatusView(APIView):
         incident.status = new_status
         incident.save(update_fields=["status", "updated_at"])
 
-        if new_status == Incident.Status.RESOLVED:
+        if new_status in {Incident.Status.RESOLVED, Incident.Status.FALSE_ALARM}:
             incident.dispatches.filter(closed_at__isnull=True).update(
                 status=Dispatch.Status.CLOSED, closed_at=timezone.now()
             )

@@ -273,6 +273,23 @@
             "get": {
                 "operationId": "v1_alerts_list",
                 "description": "Официальные предупреждения (публично).",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "lat",
+                        "schema": {
+                            "type": "number"
+                        },
+                        "description": "Только предупреждения, чья зона накрывает точку"
+                    },
+                    {
+                        "in": "query",
+                        "name": "lon",
+                        "schema": {
+                            "type": "number"
+                        }
+                    }
+                ],
                 "tags": [
                     "v1"
                 ],
@@ -372,6 +389,47 @@
                 }
             }
         },
+        "/api/v1/auth/refresh/": {
+            "post": {
+                "operationId": "v1_auth_refresh_create",
+                "description": "Takes a refresh type JSON web token and returns an access type JSON web\ntoken if the refresh token is valid.",
+                "tags": [
+                    "v1"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TokenRefresh"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TokenRefresh"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TokenRefresh"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TokenRefresh"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/v1/auth/register/": {
             "post": {
                 "operationId": "v1_auth_register_create",
@@ -419,6 +477,33 @@
                 }
             }
         },
+        "/api/v1/health/": {
+            "get": {
+                "operationId": "v1_health_retrieve",
+                "description": "Проверка, что API и БД живы (для docker, мобилки, демо).",
+                "tags": [
+                    "v1"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    },
+                    {}
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Health"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/v1/incidents/": {
             "get": {
                 "operationId": "incidents_list",
@@ -451,10 +536,34 @@
                     },
                     {
                         "in": "query",
+                        "name": "lat",
+                        "schema": {
+                            "type": "number"
+                        },
+                        "description": "«Рядом»: широта центра (вместе с lon)"
+                    },
+                    {
+                        "in": "query",
                         "name": "limit",
                         "schema": {
                             "type": "integer"
                         }
+                    },
+                    {
+                        "in": "query",
+                        "name": "lon",
+                        "schema": {
+                            "type": "number"
+                        },
+                        "description": "«Рядом»: долгота центра (вместе с lat)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "radius_m",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "«Рядом»: радиус, м (100–50000, по умолчанию 3000)"
                     },
                     {
                         "in": "query",
@@ -919,6 +1028,13 @@
                     "description": {
                         "type": "string"
                     },
+                    "area": {
+                        "type": "object",
+                        "additionalProperties": {},
+                        "nullable": true,
+                        "readOnly": true,
+                        "description": "GeoJSON Polygon или null (на весь город)"
+                    },
                     "starts_at": {
                         "type": "string",
                         "format": "date-time"
@@ -930,6 +1046,7 @@
                     }
                 },
                 "required": [
+                    "area",
                     "category",
                     "headline",
                     "id",
@@ -1049,6 +1166,21 @@
                     "status_label"
                 ]
             },
+            "Health": {
+                "type": "object",
+                "properties": {
+                    "status": {
+                        "type": "string"
+                    },
+                    "db": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "db",
+                    "status"
+                ]
+            },
             "IncidentCreate": {
                 "type": "object",
                 "properties": {
@@ -1100,10 +1232,12 @@
                     },
                     "code": {
                         "type": "string",
+                        "description": "Код из SMS. В демо: DEMO_LOGIN_CODE (0000)",
                         "maxLength": 32
                     }
                 },
                 "required": [
+                    "code",
                     "phone"
                 ]
             },
@@ -1153,7 +1287,8 @@
                     "incident_id": {
                         "type": "string",
                         "format": "uuid",
-                        "nullable": true
+                        "nullable": true,
+                        "description": "«Я тоже вижу»: подтвердить существующий инцидент вместо поиска по месту"
                     }
                 },
                 "required": [
@@ -1281,6 +1416,23 @@
                 "required": [
                     "lat",
                     "lon"
+                ]
+            },
+            "TokenRefresh": {
+                "type": "object",
+                "properties": {
+                    "access": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "refresh": {
+                        "type": "string",
+                        "writeOnly": true
+                    }
+                },
+                "required": [
+                    "access",
+                    "refresh"
                 ]
             },
             "TypeEnum": {

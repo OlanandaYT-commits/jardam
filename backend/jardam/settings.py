@@ -4,6 +4,7 @@ Django settings for jardam project.
 Карта ЧС + панель служб.
 """
 
+from datetime import timedelta
 from pathlib import Path
 
 import environ
@@ -27,8 +28,10 @@ DEBUG = env("DEBUG")
 
 ALLOWED_HOSTS = env("ALLOWED_HOSTS")
 
-if DEBUG and "testserver" not in ALLOWED_HOSTS:
-    ALLOWED_HOSTS = [*ALLOWED_HOSTS, "testserver"]
+if DEBUG:
+    # Разработка: эмулятор Android ходит на 10.0.2.2, телефон — на IP компьютера
+    # в Wi-Fi. В проде DEBUG=False и работает только ALLOWED_HOSTS из .env.
+    ALLOWED_HOSTS = ["*"]
 
 
 # Application definition
@@ -116,7 +119,7 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = "ru-ru"
 
-TIME_ZONE = "Asia/Almaty"
+TIME_ZONE = "Asia/Bishkek"
 
 USE_I18N = True
 
@@ -154,6 +157,12 @@ REST_FRAMEWORK = {
     ),
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_PAGINATION_CLASS": None,
+}
+
+
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=env.int("JWT_ACCESS_MINUTES", default=60)),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=env.int("JWT_REFRESH_DAYS", default=7)),
 }
 
 

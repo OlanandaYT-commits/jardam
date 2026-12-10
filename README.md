@@ -9,7 +9,7 @@
 | `backend/` | Django + DRF + GeoDjango (PostGIS). API под `/api/v1/`. |
 | `web/` | Фронтенд: панель ведомства и публичная карта. |
 | `mobile/` | Мобильное приложение гражданина. |
-| `docs/` | `openapi.json`: контракт API для web и mobile. |
+| `docs/` | `openapi.json` (контракт API), [`DB.md`](docs/DB.md) (задачи по БД), [`DEMO.md`](docs/DEMO.md) (сценарий показа). |
 
 Правила для людей и ИИ-агентов: [`AGENTS.md`](AGENTS.md).
 

@@ -1,6 +1,8 @@
 from datetime import datetime
 
 from django.contrib.gis.geos import Point, Polygon
+from django.contrib.gis.measure import D
+from django.db.models import Max
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
@@ -13,7 +15,10 @@ from rest_framework.views import APIView
 from audit.models import AuditLog
 
 from .models import Incident
-from .policy import visible_categories
+from .policy import display_point, distance_m, is_privileged, visible_categories
+
+NEAR_RADIUS_DEFAULT_M = 3000
+NEAR_RADIUS_MAX_M = 50_000
 from .serializers import (
     IncidentCreateSerializer,
     ReportCreateSerializer,
@@ -40,15 +45,39 @@ def parse_dt(value):
 
 
 def parse_bbox(value):
+    """'minLon,minLat,maxLon,maxLat' -> (minx, miny, maxx, maxy) или None."""
     if not value:
         return None
     try:
         minx, miny, maxx, maxy = [float(part) for part in value.split(",")]
     except ValueError:
         return None
-    polygon = Polygon.from_bbox((minx, miny, maxx, maxy))
+    if minx > maxx or miny > maxy:
+        return None
+    return minx, miny, maxx, maxy
+
+
+def bbox_polygon(bbox) -> Polygon:
+    polygon = Polygon.from_bbox(bbox)
     polygon.srid = 4326
     return polygon
+
+
+def parse_near(params):
+    """lat, lon, radius_m -> (Point, radius) или None."""
+    try:
+        lat = float(params["lat"])
+        lon = float(params["lon"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        return None
+    try:
+        radius = int(params.get("radius_m", NEAR_RADIUS_DEFAULT_M))
+    except (TypeError, ValueError):
+        radius = NEAR_RADIUS_DEFAULT_M
+    radius = max(100, min(radius, NEAR_RADIUS_MAX_M))
+    return Point(lon, lat, srid=4326), radius
 
 
 class IncidentFeatureCollectionView(APIView):
@@ -58,6 +87,9 @@ class IncidentFeatureCollectionView(APIView):
         operation_id="incidents_list",
         parameters=[
             OpenApiParameter("bbox", OpenApiTypes.STR, description="minLon,minLat,maxLon,maxLat"),
+            OpenApiParameter("lat", OpenApiTypes.NUMBER, description="«Рядом»: широта центра (вместе с lon)"),
+            OpenApiParameter("lon", OpenApiTypes.NUMBER, description="«Рядом»: долгота центра (вместе с lat)"),
+            OpenApiParameter("radius_m", OpenApiTypes.INT, description="«Рядом»: радиус, м (100–50000, по умолчанию 3000)"),
             OpenApiParameter("from", OpenApiTypes.DATETIME, description="occurred_at >= from"),
             OpenApiParameter("to", OpenApiTypes.DATETIME, description="occurred_at <= to"),
             OpenApiParameter("since", OpenApiTypes.DATETIME, description="updated_at >= since (polling)"),
@@ -69,11 +101,34 @@ class IncidentFeatureCollectionView(APIView):
     )
     def get(self, request):
         role = role_of(request.user)
+        privileged = is_privileged(role)
         qs = Incident.objects.visible_to(role)
+
+        # Гео-фильтры. Гражданину фильтруем по той же сдвинутой точке, что он
+        # видит, иначе маленьким bbox/радиусом можно нащупать точные координаты.
+        # В БД берём с запасом на сдвиг, точную проверку делаем ниже в Python.
+        margin_m = 0
+        if not privileged:
+            margin_m = max(50, qs.aggregate(m=Max("public_radius_m"))["m"] or 0)
+        checks = []
 
         bbox = parse_bbox(request.query_params.get("bbox"))
         if bbox is not None:
-            qs = qs.filter(location__within=bbox)
+            polygon = bbox_polygon(bbox)
+            if privileged:
+                qs = qs.filter(location__within=polygon)
+            else:
+                qs = qs.filter(location__dwithin=(polygon, D(m=margin_m)))
+                minx, miny, maxx, maxy = bbox
+                checks.append(lambda lon, lat: minx <= lon <= maxx and miny <= lat <= maxy)
+
+        near = parse_near(request.query_params)
+        if near is not None:
+            center, radius = near
+            qs = qs.filter(location__dwithin=(center, D(m=radius + margin_m)))
+            if not privileged:
+                cx, cy = center.x, center.y
+                checks.append(lambda lon, lat: distance_m(lon, lat, cx, cy) <= radius)
 
         date_from = parse_dt(request.query_params.get("from"))
         if date_from:
@@ -105,7 +160,17 @@ class IncidentFeatureCollectionView(APIView):
         except ValueError:
             limit = 300
 
-        features = [feature_for(incident, role) for incident in qs[:limit]]
+        if not checks:
+            features = [feature_for(incident, role) for incident in qs[:limit]]
+            return Response({"type": "FeatureCollection", "features": features})
+
+        features = []
+        for incident in qs.iterator(chunk_size=500):
+            lon, lat = display_point(incident, role)
+            if all(check(lon, lat) for check in checks):
+                features.append(feature_for(incident, role))
+                if len(features) >= limit:
+                    break
         return Response({"type": "FeatureCollection", "features": features})
 
 

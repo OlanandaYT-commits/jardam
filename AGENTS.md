@@ -21,7 +21,7 @@
 - Python 3.14 (venv `backend/.venv`, Docker-образ `python:3.14-slim`), Django 6.1.4, DRF, SimpleJWT, drf-spectacular.
 - GeoDjango + PostGIS (`geography` Point/Polygon, SRID 4326).
 - БД: PostgreSQL + PostGIS `rescue` (локально `127.0.0.1:5432`) или docker-compose для команды.
-- Язык/время: `ru-ru`, `Asia/Almaty`, `USE_TZ=True`.
+- Язык/время: `ru-ru`, `Asia/Bishkek` (город демо — Бишкек, Кыргызстан), `USE_TZ=True`.
 
 ## Команды
 
