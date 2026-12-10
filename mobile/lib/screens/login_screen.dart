@@ -26,9 +26,9 @@ class _LoginScreenState extends State<LoginScreen> {
     });
     try {
       if (_register) {
-        await Api.instance.register(_phone.text.trim(), _name.text.trim());
+        await Api.instance.register(_phone.text.trim(), _code.text, _name.text.trim());
       } else {
-        await Api.instance.login(_phone.text.trim(), _code.text.trim());
+        await Api.instance.login(_phone.text.trim(), _code.text);
       }
       widget.onLoggedIn();
     } on ApiException catch (e) {
@@ -56,17 +56,21 @@ class _LoginScreenState extends State<LoginScreen> {
               decoration: const InputDecoration(labelText: 'Телефон', hintText: '+996 700 123 456'),
             ),
             const SizedBox(height: 12),
-            if (_register)
+            if (_register) ...[
               TextField(
                 controller: _name,
                 decoration: const InputDecoration(labelText: 'Имя (необязательно)'),
-              )
-            else
-              TextField(
-                controller: _code,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Код из SMS', hintText: 'в демо: 0000'),
               ),
+              const SizedBox(height: 12),
+            ],
+            TextField(
+              controller: _code,
+              obscureText: true,
+              decoration: InputDecoration(
+                labelText: 'Пароль',
+                helperText: _register ? 'Не короче 8 символов и не только цифры' : null,
+              ),
+            ),
             if (_error != null) ...[
               const SizedBox(height: 12),
               Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
@@ -78,7 +82,7 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Text(_register ? 'У меня уже есть аккаунт' : 'Первый раз? Регистрация'),
             ),
             const SizedBox(height: 24),
-            Text('Демо-вход: citizen, код 0000', style: theme.textTheme.bodySmall),
+            Text('Локальное демо: citizen, пароль 0000', style: theme.textTheme.bodySmall),
           ],
         ),
       ),
