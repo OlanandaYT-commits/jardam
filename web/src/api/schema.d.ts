@@ -468,6 +468,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/translate/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Перевод названий и описаний. Принимает не текст, а номера объектов: чужое не перевести. */
+        post: operations["translate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -613,6 +630,12 @@ export interface components {
             /** Format: date-time */
             occurred_at?: string;
         };
+        /**
+         * @description * `incident` - incident
+         *     * `alert` - alert
+         * @enum {string}
+         */
+        KindEnum: "incident" | "alert";
         Login: {
             phone: string;
             /** @description Пароль. У демо-пользователей это DEMO_LOGIN_CODE */
@@ -723,12 +746,39 @@ export interface components {
             /** @default  */
             quiet_hours: string;
         };
+        /**
+         * @description * `ky` - ky
+         *     * `ru` - ru
+         *     * `en` - en
+         * @enum {string}
+         */
+        TargetEnum: "ky" | "ru" | "en";
         TokenBlacklist: {
             refresh: string;
         };
         TokenRefresh: {
             refresh: string;
             readonly access: string;
+        };
+        TranslateItem: {
+            kind: components["schemas"]["KindEnum"];
+            /** Format: uuid */
+            id: string;
+        };
+        TranslateRequest: {
+            target: components["schemas"]["TargetEnum"];
+            items: components["schemas"]["TranslateItem"][];
+        };
+        Translation: {
+            kind: components["schemas"]["KindEnum"];
+            /** Format: uuid */
+            id: string;
+            field: string;
+            text: string;
+            source_lang: string;
+            translated: boolean;
+            /** @description Переводчик не ответил: спросить позже */
+            pending: boolean;
         };
         /**
          * @description * `police` - Полиция
@@ -1496,6 +1546,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Subscription"];
+                };
+            };
+        };
+    };
+    translate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TranslateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["TranslateRequest"];
+                "multipart/form-data": components["schemas"]["TranslateRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Translation"][];
                 };
             };
         };
