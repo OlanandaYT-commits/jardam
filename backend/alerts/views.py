@@ -9,6 +9,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from incidents.districts import district_from, overlaps
+
 from .models import Alert, Subscription
 from .serializers import (
     AlertSerializer,
@@ -24,6 +26,7 @@ class AlertListView(APIView):
         parameters=[
             OpenApiParameter("lat", OpenApiTypes.NUMBER, description="Только предупреждения, чья зона накрывает точку"),
             OpenApiParameter("lon", OpenApiTypes.NUMBER),
+            OpenApiParameter("district", OpenApiTypes.STR, description="Общие и те, чья зона заходит в этот район"),
         ],
         responses=AlertSerializer(many=True),
     )
@@ -41,6 +44,9 @@ class AlertListView(APIView):
         point = Point(lon, lat, srid=4326) if -180 <= lon <= 180 and -90 <= lat <= 90 else None
         if point is not None:
             qs = qs.filter(Q(area__isnull=True) | Q(area__intersects=point))
+        district = district_from(request.query_params)
+        if district is not None:
+            qs = [a for a in qs if a.area is None or overlaps(district, a.area)]
         return Response(AlertSerializer(qs[:100], many=True).data)
 
 

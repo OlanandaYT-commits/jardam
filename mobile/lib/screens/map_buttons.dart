@@ -1,0 +1,89 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
+
+class MapButtons extends StatelessWidget {
+  final MapController controller;
+
+  const MapButtons({super.key, required this.controller});
+
+  Future<void> _goToMe(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    void show(String text) => messenger.showSnackBar(SnackBar(content: Text(text)));
+
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        show('Включите геолокацию на телефоне');
+        return;
+      }
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        show('Нет доступа к геолокации');
+        return;
+      }
+      final position = await Geolocator.getCurrentPosition();
+      if (!context.mounted) return;
+      controller.move(LatLng(position.latitude, position.longitude), 15);
+    } catch (e) {
+      show('Не удалось определить местоположение');
+    }
+  }
+
+  Widget _button({required String tooltip, required Widget icon, required VoidCallback onPressed}) {
+    return Material(
+      color: Colors.white,
+      elevation: 3,
+      borderRadius: BorderRadius.circular(16),
+      child: IconButton(
+        tooltip: tooltip,
+        onPressed: onPressed,
+        icon: icon,
+        iconSize: 30,
+        color: Colors.black87,
+        padding: const EdgeInsets.all(14),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.centerRight,
+      child: Padding(
+        padding: const EdgeInsets.only(right: 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _button(
+              tooltip: 'Моё местоположение',
+              icon: const Icon(Icons.near_me),
+              onPressed: () => _goToMe(context),
+            ),
+            const SizedBox(height: 16),
+            _button(
+              tooltip: 'Повернуть на север',
+              icon: StreamBuilder<MapEvent>(
+                stream: controller.mapEventStream,
+                builder: (context, snapshot) {
+                  final rotation = snapshot.data?.camera.rotation ?? 0;
+                  return Transform.rotate(
+                    angle: (rotation - 45) * math.pi / 180,
+                    child: const Icon(Icons.explore),
+                  );
+                },
+              ),
+              onPressed: () => controller.rotate(0),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -361,6 +361,14 @@
                 "parameters": [
                     {
                         "in": "query",
+                        "name": "district",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Общие и те, чья зона заходит в этот район"
+                    },
+                    {
+                        "in": "query",
                         "name": "lat",
                         "schema": {
                             "type": "number"
@@ -603,6 +611,34 @@
                 }
             }
         },
+        "/api/v1/districts/": {
+            "get": {
+                "operationId": "districts_list",
+                "description": "Границы районов: клиент сам находит свой, не присылая координаты.",
+                "tags": [
+                    "v1"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    },
+                    {}
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/v1/health/": {
             "get": {
                 "operationId": "v1_health_retrieve",
@@ -650,6 +686,14 @@
                             "type": "string"
                         },
                         "description": "fire,flood,accident"
+                    },
+                    {
+                        "in": "query",
+                        "name": "district",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "Только события этого района (название из /districts/)"
                     },
                     {
                         "in": "query",

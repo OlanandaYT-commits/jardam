@@ -16,6 +16,7 @@ import '../widgets/alert_banners.dart';
 import '../widgets/emergency.dart';
 import '../widgets/sos_button.dart';
 import '../widgets/sos_card.dart';
+import 'map_buttons.dart';
 import 'sheets.dart';
 import '../i18n.dart';
 
@@ -176,6 +177,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
               top: 4,
               child: ListenableBuilder(listenable: _feed, builder: (context, _) => _buildNotices(context)),
             ),
+            MapButtons(controller: _map),
             Positioned(left: 12, right: 12, bottom: 4, child: _buildControls(context)),
           ],
         ),

@@ -8,7 +8,7 @@ from rest_framework.response import Response
 
 from incidents.admin_views import AdminIncidentPatchView
 from incidents.urls import urlpatterns as incident_urls
-from incidents.views import ReportCreateView, SOSMineView, SOSView
+from incidents.views import DistrictListView, ReportCreateView, SOSMineView, SOSView
 
 
 
@@ -32,6 +32,7 @@ def health(request):
 
 urlpatterns = [
     path("health/", health, name="health"),
+    path("districts/", DistrictListView.as_view(), name="districts"),
     path("auth/", include("accounts.urls")),
     path("", include("alerts.urls")),
     path("incidents/", include(incident_urls)),

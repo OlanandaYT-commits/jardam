@@ -251,6 +251,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/districts/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Границы районов: клиент сам находит свой, не присылая координаты. */
+        get: operations["districts_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health/": {
         parameters: {
             query?: never;
@@ -880,6 +897,8 @@ export interface operations {
     v1_alerts_list: {
         parameters: {
             query?: {
+                /** @description Общие и те, чья зона заходит в этот район */
+                district?: string;
                 /** @description Только предупреждения, чья зона накрывает точку */
                 lat?: number;
                 lon?: number;
@@ -1023,6 +1042,27 @@ export interface operations {
             };
         };
     };
+    districts_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
     v1_health_retrieve: {
         parameters: {
             query?: never;
@@ -1049,6 +1089,8 @@ export interface operations {
                 bbox?: string;
                 /** @description fire,flood,accident */
                 categories?: string;
+                /** @description Только события этого района (название из /districts/) */
+                district?: string;
                 /** @description occurred_at >= from */
                 from?: string;
                 /** @description «Рядом»: широта центра (вместе с lon) */
