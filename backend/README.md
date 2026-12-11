@@ -125,6 +125,7 @@ curl -s -X POST http://127.0.0.1:8001/api/v1/auth/login/ \
 Дальше передавай `access` в заголовке `Authorization: Bearer <token>`.
 `access` живёт 60 минут, `refresh` 7 дней (`JWT_ACCESS_MINUTES`, `JWT_REFRESH_DAYS`).
 Новый `access` берётся через `POST /api/v1/auth/refresh/ {refresh}`.
+Выход: `POST /api/v1/auth/logout/ {refresh}` — этот `refresh` перестаёт действовать.
 
 ## Аккаунты
 
@@ -141,13 +142,14 @@ curl -s -X POST http://127.0.0.1:8001/api/v1/auth/login/ \
 POST /api/v1/auth/register/        {phone, password, display_name}   # только жители
 POST /api/v1/auth/login/           {phone, code}        # code = пароль
 POST /api/v1/auth/refresh/         {refresh}
+POST /api/v1/auth/logout/          {refresh}
 GET  /api/v1/auth/me/
 GET  /api/v1/health/               # API и БД живы?
 
 GET  /api/v1/incidents/            ?bbox=&from=&to=&since=&categories=&status=&limit=
                                    ?lat=&lon=&radius_m=   # «рядом со мной», 100–50000 м
 GET  /api/v1/incidents/{id}/
-POST /api/v1/incidents/create/     {category, title, description, lat, lon, severity, occurred_at}
+POST /api/v1/incidents/create/     {category, title, description, lat, lon, severity, occurred_at}  # только службы
 POST /api/v1/reports/              {category, lat, lon, accuracy_m}   # автосклейка + сигнал службам
                                    {..., incident_id}     # «я тоже вижу» существующий
 POST /api/v1/sos/                  {lat, lon, silent, device_info}
@@ -172,6 +174,12 @@ GET   /api/v1/admin/audit/
 Кому уходит сигнал по категории, задано в `agencies/routing.py`: пожар → пожарная + скорая, ДТП → полиция + скорая и т. д.
 Берётся ближайшая служба нужного типа (сначала в зоне ответственности). Наряд не отправляется: создаётся `Dispatch` со SLA, подтверждает оператор.
 
+### Что видит житель
+
+Публичная точка сдвинута (с `SECRET_KEY`) и привязана к сетке 100 м: по ответу точную не восстановить.
+Смена `SECRET_KEY` переставит публичные точки. Сообщения жителей склеиваются только с тем, что им видно,
+и один человек увеличивает `report_count` инцидента один раз.
+
 ### Лимиты запросов
 
 Чтобы один человек не завалил пульт спамом, запись ограничена (ответ `429` с заголовком `Retry-After`):
@@ -181,6 +189,11 @@ GET   /api/v1/admin/audit/
 | `auth/login/`, `auth/register/` | 20 в минуту | `THROTTLE_AUTH` | IP |
 | `reports/`, `incidents/create/` | 10 в минуту | `THROTTLE_REPORTS` | пользователю |
 | `sos/` | 5 в минуту | `THROTTLE_SOS` | пользователю |
+| `auth/refresh/`, `auth/logout/` | 60 в минуту | `THROTTLE_REFRESH` | IP или пользователю |
+| всё остальное | по 300 в минуту | `THROTTLE_ANON`, `THROTTLE_USER` | IP / пользователю |
+
+Перебор пароля: после 10 неудач на один аккаунт с одного адреса (или 100 со всех) вход закрыт на 15 минут.
+Вход в `/admin/` — 10 неудач с адреса.
 
 Счётчики хранятся в памяти процесса. На демо это нормально. Если запустить несколько процессов (gunicorn с воркерами), нужен общий кэш (Redis).
 За прокси (nginx) все клиенты будут с одного IP, так что вход для всех упрётся в общий лимит: тогда задайте в `.env` `NUM_PROXIES=1`.

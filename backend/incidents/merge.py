@@ -4,6 +4,7 @@ from datetime import timedelta
 
 from django.contrib.gis.geos import Point
 from django.contrib.gis.measure import D
+from django.db import transaction
 from django.utils import timezone
 
 from .models import Incident
@@ -25,10 +26,13 @@ def find_matching_incident(
     category: str,
     point: Point,
     occurred_at=None,
+    role: str = "citizen",
 ) -> Incident | None:
+    """Ищем только среди того, что отправителю и так видно: ответ уходит ему."""
     occurred_at = occurred_at or timezone.now()
     return (
-        Incident.objects.filter(
+        Incident.objects.visible_to(role)
+        .filter(
             category=category,
             status__in=ACTIVE_STATUSES,
             occurred_at__gte=occurred_at - MERGE_WINDOW,
@@ -39,23 +43,30 @@ def find_matching_incident(
     )
 
 
+@transaction.atomic
 def attach_report(report, incident: Incident) -> Incident:
-    """Ещё одно подтверждение существующего инцидента."""
-    incident.report_count = incident.report_count + 1
-    incident.confidence = min(1.0, incident.confidence + 0.15)
-    incident.save(update_fields=["report_count", "confidence", "updated_at"])
+    """Ещё одно подтверждение инцидента. Один человек считается один раз."""
+    # Блокируем строку: параллельные подтверждения не теряются и не задваиваются.
+    incident = Incident.objects.select_for_update().get(pk=incident.pk)
+    already_counted = report.user_id is not None and (
+        incident.reports.filter(user_id=report.user_id).exclude(pk=report.pk).exists()
+    )
     report.incident = incident
     report.save(update_fields=["incident"])
+    if not already_counted:
+        incident.report_count += 1
+        incident.confidence = min(1.0, incident.confidence + 0.15)
+        incident.save(update_fields=["report_count", "confidence", "updated_at"])
     return incident
 
 
-def merge_report_into_incident(report, occurred_at=None) -> Incident:
+def merge_report_into_incident(report, occurred_at=None, role: str = "citizen") -> Incident:
     """Привязывает report к найденному инциденту или создаёт новый."""
     if report.incident_id:
         return report.incident
 
     match = find_matching_incident(
-        report.category, report.location, occurred_at=occurred_at
+        report.category, report.location, occurred_at=occurred_at, role=role
     )
     if match is not None:
         return attach_report(report, match)

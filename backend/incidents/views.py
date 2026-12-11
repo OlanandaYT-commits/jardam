@@ -1,3 +1,4 @@
+import math
 from datetime import datetime, timedelta
 
 from django.contrib.gis.geos import Point, Polygon
@@ -13,14 +14,18 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from accounts.permissions import IsAgencyOrAdmin
 from audit.models import AuditLog
 
 from .models import Incident
-from .policy import display_point, distance_m, is_privileged, own_sos, visible_categories
-
-NEAR_RADIUS_DEFAULT_M = 3000
-NEAR_RADIUS_MAX_M = 50_000
-SOS_STATUS_WINDOW = timedelta(hours=24)
+from .policy import (
+    display_point,
+    distance_m,
+    fuzz_margin_m,
+    is_privileged,
+    own_sos,
+    visible_categories,
+)
 from .serializers import (
     IncidentCreateSerializer,
     ReportCreateSerializer,
@@ -30,6 +35,10 @@ from .serializers import (
     sos_description,
     sos_status_for,
 )
+
+NEAR_RADIUS_DEFAULT_M = 3000
+NEAR_RADIUS_MAX_M = 50_000
+SOS_STATUS_WINDOW = timedelta(hours=24)
 
 
 def role_of(user) -> str:
@@ -57,6 +66,10 @@ def parse_bbox(value):
         minx, miny, maxx, maxy = [float(part) for part in value.split(",")]
     except ValueError:
         return None
+    if not all(math.isfinite(v) for v in (minx, miny, maxx, maxy)):
+        return None
+    minx, maxx = (max(-180.0, min(v, 180.0)) for v in (minx, maxx))
+    miny, maxy = (max(-90.0, min(v, 90.0)) for v in (miny, maxy))
     if minx > maxx or miny > maxy:
         return None
     return minx, miny, maxx, maxy
@@ -114,18 +127,16 @@ class IncidentFeatureCollectionView(APIView):
         # В БД берём с запасом на сдвиг, точную проверку делаем ниже в Python.
         margin_m = 0
         if not privileged:
-            margin_m = max(50, qs.aggregate(m=Max("public_radius_m"))["m"] or 0)
+            margin_m = fuzz_margin_m(qs.aggregate(m=Max("public_radius_m"))["m"] or 0)
         checks = []
 
         bbox = parse_bbox(request.query_params.get("bbox"))
         if bbox is not None:
-            polygon = bbox_polygon(bbox)
-            if privileged:
-                qs = qs.filter(location__within=polygon)
-            else:
-                qs = qs.filter(location__dwithin=(polygon, D(m=margin_m)))
-                minx, miny, maxx, maxy = bbox
-                checks.append(lambda lon, lat: minx <= lon <= maxx and miny <= lat <= maxy)
+            minx, miny, maxx, maxy = bbox
+            # Рамку на полмира geography не принимает (рёбра в 180°) — тогда только Python.
+            if maxx - minx < 90 and maxy - miny < 45:
+                qs = qs.filter(location__dwithin=(bbox_polygon(bbox), D(m=margin_m)))
+            checks.append(lambda lon, lat: minx <= lon <= maxx and miny <= lat <= maxy)
 
         near = parse_near(request.query_params)
         if near is not None:
@@ -161,7 +172,7 @@ class IncidentFeatureCollectionView(APIView):
             qs = qs.exclude(status=Incident.Status.FALSE_ALARM)
 
         try:
-            limit = min(int(request.query_params.get("limit", 300)), 1000)
+            limit = max(1, min(int(request.query_params.get("limit", 300)), 1000))
         except ValueError:
             limit = 300
 
@@ -183,12 +194,17 @@ class IncidentDetailView(APIView):
     @extend_schema(operation_id="incidents_detail", responses={200: OpenApiTypes.OBJECT})
     def get(self, request, pk):
         role = role_of(request.user)
-        incident = get_object_or_404(Incident.objects.visible_to(role), pk=pk)
+        qs = Incident.objects.visible_to(role)
+        if role == "citizen":
+            qs = qs.exclude(status=Incident.Status.FALSE_ALARM)
+        incident = get_object_or_404(qs, pk=pk)
         return Response(feature_for(incident, role))
 
 
 class IncidentCreateView(APIView):
-    permission_classes = [IsAuthenticated]
+    """Прямое создание инцидента, минуя склейку, — только службам. Жители шлют /reports/."""
+
+    permission_classes = [IsAgencyOrAdmin]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = "reports"
 

@@ -1,3 +1,4 @@
+from django.core.cache import cache
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
@@ -91,6 +92,68 @@ class AuthTests(TestCase):
         me = self.client.get("/api/v1/auth/me/")
         self.assertEqual(me.status_code, 200)
         self.assertEqual(me.data["role"], "citizen")
+
+
+class AuthSecurityTests(TestCase):
+    PHONE = "+996700112233"
+    PASSWORD = "gorod-bishkek-77"
+
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+        self.client = APIClient()
+
+    def post(self, path, body, **headers):
+        return self.client.post(f"/api/v1/auth/{path}/", body, format="json", **headers)
+
+    def register(self, phone=PHONE):
+        return self.post("register", {"phone": phone, "password": self.PASSWORD})
+
+    def login(self, phone=PHONE, code=PASSWORD, **headers):
+        return self.post("login", {"phone": phone, "code": code}, **headers)
+
+    def test_phone_is_normalized(self):
+        self.assertEqual(self.register("0700 11-22-33").status_code, 201)
+        self.assertEqual(User.objects.get().username, self.PHONE)
+        self.assertEqual(self.login("+996 (700) 112233").status_code, 200)
+        self.assertEqual(self.login("0700112233").status_code, 200)
+        self.assertEqual(self.register("996700112233").status_code, 400)  # уже есть
+
+    def test_register_requires_phone_number(self):
+        for phone in ("police2", "123", "+996abc"):
+            self.assertEqual(self.register(phone).status_code, 400, phone)
+
+    def test_logout_revokes_refresh(self):
+        refresh = self.register().data["refresh"]
+        self.assertEqual(self.post("logout", {"refresh": refresh}).status_code, 200)
+        self.assertEqual(self.post("refresh", {"refresh": refresh}).status_code, 401)
+
+    def test_refresh_of_deleted_user(self):
+        refresh = self.register().data["refresh"]
+        User.objects.all().delete()
+        self.assertEqual(self.post("refresh", {"refresh": refresh}).status_code, 401)
+
+    def test_password_guessing_is_blocked(self):
+        self.register()
+        for _ in range(10):
+            self.assertEqual(self.login(code="wrong").status_code, 401)
+        self.assertEqual(self.login().status_code, 429)  # даже верный пароль
+        # другой адрес владельца не заперт
+        self.assertEqual(self.login(REMOTE_ADDR="10.0.0.2").status_code, 200)
+
+    def test_success_resets_counter(self):
+        self.register()
+        for _ in range(9):
+            self.login(code="wrong")
+        self.assertEqual(self.login().status_code, 200)
+        self.assertEqual(self.login(code="wrong").status_code, 401)
+
+    def test_admin_login_guessing_is_blocked(self):
+        body = {"username": "boss", "password": "wrong"}
+        for _ in range(10):
+            self.assertEqual(self.client.post("/admin/login/", body).status_code, 200)
+        self.assertEqual(self.client.post("/admin/login/", body).status_code, 429)
+        self.assertEqual(self.client.get("/admin/login/").status_code, 200)
 
 
 class HealthTests(TestCase):
