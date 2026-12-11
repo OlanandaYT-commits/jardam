@@ -6,11 +6,14 @@ import type { components } from "../api/schema";
 import type { AgencyStats, FeatureCollection, IncidentFeature } from "../api/types";
 import { useAuth } from "../auth";
 import { type AgencyAlert, AlertForm, AlertList } from "../components/Alerts";
+import { CategoryBadge } from "../components/CategoryBadge";
 import { IncidentMap } from "../components/IncidentMap";
 import { SidebarDrawer } from "../components/SidebarDrawer";
 import { t } from "../i18n";
-import { CATEGORY_COLORS, categoryName, formatDuration, STATUS_ACTIONS, statusName, timeAgo } from "../labels";
+import { categoryName, formatDuration, STATUS_ACTIONS, statusName, timeAgo } from "../labels";
 import { ACTIVE_STATUSES } from "../mapQuery";
+import { TranslationNote, useAutoTranslate, useTr } from "../translate";
+import type { TextSource } from "../translationStore";
 import { usePolling } from "../usePolling";
 
 type Dispatch = components["schemas"]["Dispatch"];
@@ -59,6 +62,16 @@ export function ConsolePage() {
     }
     return map;
   }, [dispatches, user?.agency]);
+
+  const sources = useMemo<TextSource[]>(
+    () => [
+      ...(alerts ?? []).map((a) => ({ kind: "alert" as const, id: a.id, texts: { headline: a.headline, description: a.description ?? "" } })),
+      ...incidents.map((f) => ({ kind: "incident" as const, id: f.id, texts: { title: f.properties.title, description: f.properties.description } })),
+    ],
+    [alerts, incidents],
+  );
+  useAutoTranslate(sources);
+  const tr = useTr();
 
   const selected = incidents.find((f) => f.id === selectedId) ?? null;
   // SOS всегда наверху, остальное — в порядке сервера (свежие первыми)
@@ -116,9 +129,9 @@ export function ConsolePage() {
                 <li key={f.id} className={[f.id === selectedId && "selected", isOpenSos(f) && "urgent"].filter(Boolean).join(" ")}>
                   <button onClick={() => setSelectedId(f.id)}>
                     {d && <Sla dispatch={d} now={now} />}
-                    <span className="bar" style={{ background: CATEGORY_COLORS[f.properties.category] }} />
+                    <CategoryBadge category={f.properties.category} />
                     <span className="grow">
-                      <strong>{f.properties.title || categoryName(f.properties)}</strong>
+                      <strong>{tr(f.properties.title) || categoryName(f.properties)}</strong>
                       <span className="meta">
                         <span>{statusName(f.properties)}</span>
                         <span>{timeAgo(f.properties.occurred_at)}</span>
@@ -153,10 +166,11 @@ export function ConsolePage() {
         {selected && !composing && (
           <section className="sheet">
             <div className="row between">
-              <h2 className="grow">{selected.properties.title || categoryName(selected.properties)}</h2>
+              <h2 className="grow">{tr(selected.properties.title) || categoryName(selected.properties)}</h2>
               <button onClick={() => setSelectedId(null)}>{t("Свернуть")}</button>
             </div>
-            <p>{selected.properties.description || t("Без описания")}</p>
+            <p>{tr(selected.properties.description) || t("Без описания")}</p>
+            <TranslationNote texts={[selected.properties.title, selected.properties.description]} />
             <Photos key={selected.id} incidentId={selected.id} version={selected.properties.updated_at} />
             <div className="meta">
               <span>{categoryName(selected.properties)}</span>

@@ -5,6 +5,7 @@ import type { components } from "../api/schema";
 import type { District } from "../district";
 import { dateLocale, t, type TextKey } from "../i18n";
 import { ALERT_KINDS, alertKindName, SEVERITY_LABELS } from "../labels";
+import { TranslationNote, useTr } from "../translate";
 
 export type AgencyAlert = components["schemas"]["AgencyAlert"];
 
@@ -25,6 +26,7 @@ const until = (iso: string | null | undefined) =>
 /** Действующие объявления на пульте. */
 export function AlertList({ alerts, loaded, onChanged, onNew }: { alerts: AgencyAlert[]; loaded: boolean; onChanged: () => void; onNew: () => void }) {
   const [error, setError] = useState(false);
+  const tr = useTr();
 
   const end = async (alert: AgencyAlert) => {
     if (!window.confirm(t("Снять объявление «{title}»?", { title: alert.headline }))) return;
@@ -56,13 +58,14 @@ export function AlertList({ alerts, loaded, onChanged, onNew }: { alerts: Agency
         {alerts.map((a) => (
           <li key={a.id}>
             <span className="grow">
-              <strong>{a.headline}</strong>
+              <strong>{tr(a.headline)}</strong>
               <span className="meta">
                 <span>{alertKindName(a)}</span>
                 <span>{a.district || t("Весь город")}</span>
                 <span>{until(a.ends_at)}</span>
                 <span>{a.source}</span>
               </span>
+              <TranslationNote texts={[a.headline]} />
             </span>
             {a.can_end && <button onClick={() => end(a)}>{t("Снять")}</button>}
           </li>

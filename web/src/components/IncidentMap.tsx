@@ -1,12 +1,15 @@
 import "leaflet/dist/leaflet.css";
 
 import { Fragment, useEffect } from "react";
-import { Circle, CircleMarker, MapContainer, Polygon, Popup, TileLayer, useMap, useMapEvents } from "react-leaflet";
+import { Circle, CircleMarker, MapContainer, Marker, Polygon, Popup, TileLayer, useMap, useMapEvents } from "react-leaflet";
 
 import type { IncidentFeature } from "../api/types";
 import { t } from "../i18n";
 import { CATEGORY_COLORS, categoryName, CITY_CENTER, statusName, timeAgo } from "../labels";
+import { TranslationNote, useTr } from "../translate";
+import { MapControls } from "./MapControls";
 import { MyLocation } from "./MyLocation";
+import { categoryPin } from "./pins";
 
 export interface AlertArea {
   id: string;
@@ -49,16 +52,20 @@ function MapSync({ target }: { target?: [number, number] }) {
   }, [map]);
   const [lat, lon] = target ?? [];
   useEffect(() => {
-    if (lat !== undefined && lon !== undefined) map.panTo([lat, lon]);
+    if (lat === undefined || lon === undefined) return;
+    // Плавный перелёт, если человек не просил убрать движение
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) map.panTo([lat, lon], { animate: false });
+    else map.flyTo([lat, lon], map.getZoom(), { duration: 0.6 });
   }, [map, lat, lon]);
   return null;
 }
 
 export function IncidentMap({ incidents, alerts = [], selectedId, draft, showRadius, showMyLocation, onMyPosition, onSelect, onMapClick, onBoundsChange }: Props) {
+  const tr = useTr();
   const picked = incidents.find((f) => f.id === selectedId)?.geometry.coordinates;
 
   return (
-    <MapContainer center={CITY_CENTER} zoom={13} className="map">
+    <MapContainer center={CITY_CENTER} zoom={13} className="map" zoomControl={false}>
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -92,25 +99,28 @@ export function IncidentMap({ incidents, alerts = [], selectedId, draft, showRad
                 pathOptions={{ color, weight: 1, fillOpacity: 0.08 }}
               />
             )}
-            <CircleMarker
-              center={[lat, lon]}
-              radius={selected ? 12 : 6 + Math.min(p.severity, 5)}
-              pathOptions={{ color: selected ? "#000" : color, fillColor: color, fillOpacity: 0.85, weight: selected ? 3 : 1 }}
+            <Marker
+              position={[lat, lon]}
+              icon={categoryPin(p.category, p.severity, selected)}
+              zIndexOffset={selected ? 1000 : 0}
+              title={tr(p.title) || categoryName(p)}
               eventHandlers={{ click: () => onSelect?.(f.id) }}
             >
               <Popup>
-                <strong>{p.title || categoryName(p)}</strong>
+                <strong>{tr(p.title) || categoryName(p)}</strong>
                 <br />
                 {categoryName(p)} · {statusName(p)}
                 <br />
                 {t("{time} · сообщений: {n}", { time: timeAgo(p.occurred_at), n: p.report_count })}
+                {p.description && <span className="popup-text">{tr(p.description)}</span>}
+                <TranslationNote texts={[p.title, p.description]} />
               </Popup>
-            </CircleMarker>
+            </Marker>
           </Fragment>
         );
       })}
 
-      {showMyLocation && <MyLocation onPosition={onMyPosition} />}
+      <MapControls>{showMyLocation && <MyLocation onPosition={onMyPosition} />}</MapControls>
 
       {draft && (
         <CircleMarker

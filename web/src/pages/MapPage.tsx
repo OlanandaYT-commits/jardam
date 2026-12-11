@@ -5,13 +5,17 @@ import { api } from "../api/client";
 import type { components } from "../api/schema";
 import type { FeatureCollection, IncidentFeature } from "../api/types";
 import { useAuth } from "../auth";
+import { CategoryBadge } from "../components/CategoryBadge";
 import { type AlertArea, IncidentMap } from "../components/IncidentMap";
 import { SidebarDrawer } from "../components/SidebarDrawer";
 import { SosButton, SosCard, useSos } from "../components/Sos";
 import { type District, findDistrict } from "../district";
 import { t, type TextKey } from "../i18n";
-import { alertKindName, CATEGORIES, CATEGORY_COLORS, categoryName, EMERGENCY_NUMBERS, statusName, timeAgo } from "../labels";
+import { Icon } from "../icons";
+import { alertKindName, CATEGORIES, categoryName, EMERGENCY_NUMBERS, statusName, timeAgo } from "../labels";
 import { mapQuery } from "../mapQuery";
+import { TranslationNote, useAutoTranslate, useTr } from "../translate";
+import type { TextSource } from "../translationStore";
 import { usePolling } from "../usePolling";
 
 type Alert = components["schemas"]["Alert"];
@@ -61,6 +65,16 @@ export function MapPage({ onLogin }: { onLogin: () => void }) {
 
   const alertAreas: AlertArea[] = useMemo(() => alerts.map((a) => ({ id: a.id, rings: alertRings(a.area) })), [alerts]);
 
+  const sources = useMemo<TextSource[]>(
+    () => [
+      ...alerts.map((a) => ({ kind: "alert" as const, id: a.id, texts: { headline: a.headline, description: a.description ?? "" } })),
+      ...incidents.map((f) => ({ kind: "incident" as const, id: f.id, texts: { title: f.properties.title, description: f.properties.description } })),
+    ],
+    [alerts, incidents],
+  );
+  useAutoTranslate(sources);
+  const tr = useTr();
+
   const toggle = (c: string) => setCategories((prev) => (prev.includes(c) ? prev.filter((x) => x !== c) : [...prev, c]));
 
   return (
@@ -69,7 +83,10 @@ export function MapPage({ onLogin }: { onLogin: () => void }) {
         <nav className="numbers" aria-label={t("Экстренные телефоны")}>
           {EMERGENCY_NUMBERS.map(([number, label]) => (
             <a key={number} href={`tel:${number}`}>
-              <b>{number}</b>
+              <b>
+                <Icon name="call" size={14} />
+                {number}
+              </b>
               <span>{t(label)}</span>
             </a>
           ))}
@@ -83,7 +100,7 @@ export function MapPage({ onLogin }: { onLogin: () => void }) {
         <div className="chips" role="group" aria-label={t("Показать категории")}>
           {CATEGORIES.map(([value, label]) => (
             <button key={value} className="chip" aria-pressed={categories.includes(value)} onClick={() => toggle(value)}>
-              <span className="dot" style={{ background: CATEGORY_COLORS[value] }} />
+              <CategoryBadge category={value} size={20} />
               {t(label)}
             </button>
           ))}
@@ -109,7 +126,7 @@ export function MapPage({ onLogin }: { onLogin: () => void }) {
               {t("Только мой район: {district}", { district: myDistrict })}
             </button>
           )}
-          {citizen && !position && <p className="hint">{t("Нажмите ◎ на карте, чтобы видеть новости своего района.")}</p>}
+          {citizen && !position && <p className="hint">{t("Нажмите «Где я» на карте, чтобы видеть новости своего района.")}</p>}
           {citizen && position && districts.length > 0 && !myDistrict && (
             <p className="hint">{t("Вы вне районов Бишкека: новости по областям пока не подключены.")}</p>
           )}
@@ -118,9 +135,9 @@ export function MapPage({ onLogin }: { onLogin: () => void }) {
             {incidents.map((f) => (
               <li key={f.id} className={f.id === selectedId ? "selected" : ""}>
                 <button onClick={() => setSelectedId(f.id)}>
-                  <span className="bar" style={{ background: CATEGORY_COLORS[f.properties.category] }} />
+                  <CategoryBadge category={f.properties.category} />
                   <span>
-                    <strong>{f.properties.title || categoryName(f.properties)}</strong>
+                    <strong>{tr(f.properties.title) || categoryName(f.properties)}</strong>
                     <span className="meta">
                       <span>{statusName(f.properties)}</span>
                       <span>{timeAgo(f.properties.occurred_at)}</span>
@@ -160,8 +177,12 @@ export function MapPage({ onLogin }: { onLogin: () => void }) {
                   <span className="banner-meta">
                     {[alertKindName(a), a.district, a.source].filter(Boolean).join(" · ")}
                   </span>
-                  <strong>{a.headline}</strong>
-                  <p>{a.description}</p>
+                  <strong>
+                    <Icon name="warning_amber" size={18} />
+                    {tr(a.headline)}
+                  </strong>
+                  <p>{tr(a.description ?? "")}</p>
+                  <TranslationNote texts={[a.headline, a.description]} />
                 </div>
               </div>
             ))}
@@ -195,6 +216,7 @@ export function MapPage({ onLogin }: { onLogin: () => void }) {
                 <div className="actions-row">
                   {citizen && !sos.active && !sos.step && <SosButton onFire={sos.start} />}
                   <button className="report" onClick={() => (user ? setPicking("report") : onLogin())}>
+                    <Icon name="add_alert" />
                     {user ? t("Сообщить о происшествии") : t("Войти и сообщить")}
                   </button>
                 </div>
