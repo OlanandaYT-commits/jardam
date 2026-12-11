@@ -52,6 +52,8 @@
 .l-lead { max-width: 38em; margin: 24px auto 0; font-size: 18px; }
 .l-cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 32px; }
 .landing .l-cta button { min-height: 52px; padding: 12px 24px; }
+.landing .l-cta a { display: inline-flex; align-items: center; min-height: 52px; padding: 12px 24px; border: 1px solid var(--l-action); border-radius: 8px; color: var(--l-text); font-weight: 600; text-decoration: none; }
+.landing .l-cta a:hover { background: var(--l-hover); }
 
 .l-scene { position: relative; display: flex; align-items: center; justify-content: center; min-height: 360px; padding: 32px; overflow: hidden; border-radius: 8px; text-align: left; box-shadow: var(--l-lift);
   /* бумажная карта: кварталы, две широкие улицы и свет слева сверху */
