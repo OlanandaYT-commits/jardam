@@ -16,6 +16,9 @@ HIDDEN_FROM_PUBLIC = {
     Incident.Category.CRIME_VIOLENT,
 }
 
+# Закрытое жителю уже не нужно: на карте остаётся только то, что происходит сейчас
+CLOSED_STATUSES = (Incident.Status.RESOLVED, Incident.Status.FALSE_ALARM)
+
 PRIVILEGED_ROLES = {"agency", "admin"}
 
 METERS_PER_DEGREE = 111_320.0
@@ -38,12 +41,12 @@ def visible_categories(role: str) -> list[str]:
 
 
 def apply_visibility(queryset, role: str = "citizen"):
-    """Фильтр на уровне БД: скрытые категории не покидают сервер."""
+    """Фильтр на уровне БД: скрытые категории и закрытое не покидают сервер."""
     if is_privileged(role):
         return queryset
     return queryset.filter(
         visibility=Incident.Visibility.PUBLIC,
-    ).exclude(category__in=HIDDEN_FROM_PUBLIC)
+    ).exclude(category__in=HIDDEN_FROM_PUBLIC).exclude(status__in=CLOSED_STATUSES)
 
 
 def own_sos(user):
