@@ -10,8 +10,8 @@ interface Position {
   accuracy: number;
 }
 
-/** «Где я»: точка и круг точности. Положение остаётся в браузере и никуда не отправляется. */
-export function MyLocation() {
+/** «Где я»: точка и круг точности. Положение остаётся в браузере и на сервер не отправляется. */
+export function MyLocation({ onPosition }: { onPosition?: (lat: number, lon: number) => void }) {
   const map = useMap();
   const button = useRef<HTMLDivElement>(null);
   const [watching, setWatching] = useState(false);
@@ -52,6 +52,10 @@ export function MyLocation() {
     );
     return () => navigator.geolocation.clearWatch(watch);
   }, [map, watching]);
+
+  useEffect(() => {
+    if (position) onPosition?.(position.lat, position.lon);
+  }, [position, onPosition]);
 
   const locate = () => {
     if (!navigator.geolocation) return setFailed(true);

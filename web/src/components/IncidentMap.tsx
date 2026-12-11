@@ -20,6 +20,7 @@ interface Props {
   draft?: { lat: number; lon: number } | null;
   showRadius?: boolean;
   showMyLocation?: boolean;
+  onMyPosition?: (lat: number, lon: number) => void;
   onSelect?: (id: string) => void;
   onMapClick?: (lat: number, lon: number) => void;
   onBoundsChange?: (bbox: string) => void;
@@ -53,7 +54,7 @@ function MapSync({ target }: { target?: [number, number] }) {
   return null;
 }
 
-export function IncidentMap({ incidents, alerts = [], selectedId, draft, showRadius, showMyLocation, onSelect, onMapClick, onBoundsChange }: Props) {
+export function IncidentMap({ incidents, alerts = [], selectedId, draft, showRadius, showMyLocation, onMyPosition, onSelect, onMapClick, onBoundsChange }: Props) {
   const picked = incidents.find((f) => f.id === selectedId)?.geometry.coordinates;
 
   return (
@@ -107,7 +108,7 @@ export function IncidentMap({ incidents, alerts = [], selectedId, draft, showRad
         );
       })}
 
-      {showMyLocation && <MyLocation />}
+      {showMyLocation && <MyLocation onPosition={onMyPosition} />}
 
       {draft && (
         <CircleMarker
