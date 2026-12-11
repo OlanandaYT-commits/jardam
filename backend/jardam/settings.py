@@ -10,6 +10,7 @@ from pathlib import Path
 
 import environ
 from django.core.exceptions import ImproperlyConfigured
+from django.utils.csp import CSP
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -27,7 +28,8 @@ environ.Env.read_env(BASE_DIR / ".env")
 DEV_SECRET_KEY = "django-insecure-dev-only-change-me"
 SECRET_KEY = env("SECRET_KEY", default=DEV_SECRET_KEY)
 
-DEBUG = env("DEBUG")
+# На Render (он задаёт RENDER=true) отладка выключена, что бы ни было в переменных.
+DEBUG = env("DEBUG") and not env.bool("RENDER", default=False)
 
 ALLOWED_HOSTS = env("ALLOWED_HOSTS")
 # Render сам сообщает адрес сервиса.
@@ -52,6 +54,7 @@ INSTALLED_APPS = [
     "django.contrib.gis",        # геоданные
     "django.contrib.postgres",   # ArrayField для подписок
     "rest_framework",            # API
+    "rest_framework_simplejwt.token_blacklist",  # отзыв токенов при выходе
     "drf_spectacular",           # Swagger на /api/docs
     "corsheaders",
     "accounts",
@@ -80,11 +83,26 @@ SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 
 if not DEBUG:
     # Без nginx статику (админка) отдаёт само приложение.
-    MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")
+    # CSP стоит перед WhiteNoise, чтобы заголовок получал и собранный сайт.
+    MIDDLEWARE.insert(1, "django.middleware.csp.ContentSecurityPolicyMiddleware")
+    MIDDLEWARE.insert(2, "whitenoise.middleware.WhiteNoiseMiddleware")
     # HTTPS заканчивается на прокси хостинга.
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
+    # Только HTTPS. Проверка здоровья Render идёт по http изнутри — её не перенаправляем.
+    SECURE_SSL_REDIRECT = env.bool("SECURE_SSL_REDIRECT", default=True)
+    SECURE_REDIRECT_EXEMPT = [r"^api/v1/health/$"]
+    SECURE_HSTS_SECONDS = 31_536_000
+    # Скрипты и запросы — только свои; картинки ещё и плитки карты.
+    SECURE_CSP = {
+        "default-src": [CSP.SELF],
+        "img-src": [CSP.SELF, "data:", "https://*.tile.openstreetmap.org"],
+        "style-src": [CSP.SELF, CSP.UNSAFE_INLINE],  # Leaflet ставит стили в атрибуты
+        "object-src": [CSP.NONE],
+        "base-uri": [CSP.SELF],
+        "frame-ancestors": [CSP.NONE],
+    }
     # Собранный сайт (web/dist) отдаётся с того же адреса, что и API.
     if env("WEB_DIST", default=""):
         WHITENOISE_ROOT = env("WEB_DIST")
@@ -187,20 +205,40 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": (
         "rest_framework.permissions.AllowAny",
     ),
+    # Общий потолок на все запросы; у входа, сообщений и SOS свои лимиты построже.
+    "DEFAULT_THROTTLE_CLASSES": (
+        "rest_framework.throttling.AnonRateThrottle",
+        "rest_framework.throttling.UserRateThrottle",
+    ),
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_PAGINATION_CLASS": None,
     "EXCEPTION_HANDLER": "jardam.exceptions.exception_handler",
-    # Лимиты на «записывающие» запросы (ScopedRateThrottle в нужных view).
+    # auth/reports/sos/refresh — ScopedRateThrottle в нужных view, anon/user — общие.
     # Считаются по пользователю, а для анонимов (вход/регистрация) — по IP.
     # Счётчики лежат в кэше Django (по умолчанию в памяти процесса).
     "DEFAULT_THROTTLE_RATES": {
         "auth": env("THROTTLE_AUTH", default="20/min"),
         "reports": env("THROTTLE_REPORTS", default="10/min"),
         "sos": env("THROTTLE_SOS", default="5/min"),
+        "refresh": env("THROTTLE_REFRESH", default="60/min"),
+        # С запасом: у мобильных операторов за одним IP много людей.
+        "anon": env("THROTTLE_ANON", default="300/min"),
+        "user": env("THROTTLE_USER", default="300/min"),
     },
     # Сколько прокси (nginx и т. п.) перед Django: нужно, чтобы взять IP клиента из X-Forwarded-For.
     "NUM_PROXIES": env.int("NUM_PROXIES", default=None),
 }
+
+if not DEBUG:
+    # Без веб-страницы DRF в проде: только JSON.
+    REST_FRAMEWORK["DEFAULT_RENDERER_CLASSES"] = ("rest_framework.renderers.JSONRenderer",)
+    # Иначе трассировки ошибок 500 не попадают никуда.
+    LOGGING = {
+        "version": 1,
+        "disable_existing_loggers": False,
+        "handlers": {"console": {"class": "logging.StreamHandler"}},
+        "loggers": {"django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False}},
+    }
 
 # В тестах лимиты выключены: все запросы идут с одного IP и упирались бы в лимит.
 # Сам троттлинг проверяется отдельным тестом с подменёнными лимитами.

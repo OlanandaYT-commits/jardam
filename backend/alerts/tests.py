@@ -5,6 +5,7 @@ from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from accounts.models import User
 from alerts.models import Alert
 
 
@@ -46,3 +47,26 @@ class AlertFilterTests(TestCase):
         by_headline = {a["headline"]: a for a in response.data}
         self.assertEqual(by_headline["Шторм в центре"]["area"]["type"], "Polygon")
         self.assertIsNone(by_headline["На весь город"]["area"])
+
+
+class SubscriptionTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.client.force_authenticate(User.objects.create_user(username="sub", password="x"))
+
+    def subscribe(self, **extra):
+        body = {"lat": 42.8746, "lon": 74.6122, **extra}
+        return self.client.post("/api/v1/subscriptions/", body, format="json")
+
+    def test_hidden_or_unknown_categories_rejected(self):
+        for categories in (["sos"], ["crime_violent"], ["что-то"], ["x" * 100]):
+            self.assertEqual(self.subscribe(categories=categories).status_code, 400, categories)
+        self.assertEqual(self.subscribe(categories=["fire"]).status_code, 201)
+
+    def test_long_quiet_hours_rejected(self):
+        self.assertEqual(self.subscribe(quiet_hours="1" * 100).status_code, 400)
+
+    def test_count_is_limited(self):
+        for _ in range(10):
+            self.assertEqual(self.subscribe().status_code, 201)
+        self.assertEqual(self.subscribe().status_code, 400)

@@ -364,6 +364,47 @@
                 }
             }
         },
+        "/api/v1/auth/logout/": {
+            "post": {
+                "operationId": "v1_auth_logout_create",
+                "description": "Выход: refresh-токен перестаёт действовать.",
+                "tags": [
+                    "v1"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TokenBlacklist"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TokenBlacklist"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TokenBlacklist"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TokenBlacklist"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/v1/auth/me/": {
             "get": {
                 "operationId": "v1_auth_me_retrieve",
@@ -657,6 +698,7 @@
         "/api/v1/incidents/create/": {
             "post": {
                 "operationId": "v1_incidents_create_create",
+                "description": "Прямое создание инцидента, минуя склейку, — только службам. Жители шлют /reports/.",
                 "tags": [
                     "v1"
                 ],
@@ -1218,7 +1260,8 @@
                         "maxLength": 200
                     },
                     "description": {
-                        "type": "string"
+                        "type": "string",
+                        "maxLength": 2000
                     },
                     "lat": {
                         "type": "number",
@@ -1298,7 +1341,8 @@
                         "$ref": "#/components/schemas/CategoryEnum"
                     },
                     "description": {
-                        "type": "string"
+                        "type": "string",
+                        "maxLength": 2000
                     },
                     "lat": {
                         "type": "number",
@@ -1499,12 +1543,15 @@
                     "categories": {
                         "type": "array",
                         "items": {
-                            "type": "string"
-                        }
+                            "type": "string",
+                            "maxLength": 32
+                        },
+                        "maxItems": 20
                     },
                     "quiet_hours": {
                         "type": "string",
-                        "default": ""
+                        "default": "",
+                        "maxLength": 32
                     }
                 },
                 "required": [
@@ -1512,16 +1559,28 @@
                     "lon"
                 ]
             },
-            "TokenRefresh": {
+            "TokenBlacklist": {
                 "type": "object",
                 "properties": {
-                    "access": {
-                        "type": "string",
-                        "readOnly": true
-                    },
                     "refresh": {
                         "type": "string",
                         "writeOnly": true
+                    }
+                },
+                "required": [
+                    "refresh"
+                ]
+            },
+            "TokenRefresh": {
+                "type": "object",
+                "properties": {
+                    "refresh": {
+                        "type": "string",
+                        "writeOnly": true
+                    },
+                    "access": {
+                        "type": "string",
+                        "readOnly": true
                     }
                 },
                 "required": [

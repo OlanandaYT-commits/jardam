@@ -1,3 +1,5 @@
+import math
+
 from django.contrib.gis.geos import Point
 from django.db.models import Q
 from django.utils import timezone
@@ -31,13 +33,12 @@ class AlertListView(APIView):
             ends_at__lt=now
         )
         try:
-            point = Point(
-                float(request.query_params["lon"]),
-                float(request.query_params["lat"]),
-                srid=4326,
-            )
+            lon = float(request.query_params["lon"])
+            lat = float(request.query_params["lat"])
         except (KeyError, ValueError):
-            point = None
+            lon = lat = math.nan
+        # nan не проходит сравнения, поэтому отдельной проверки не нужно
+        point = Point(lon, lat, srid=4326) if -180 <= lon <= 180 and -90 <= lat <= 90 else None
         if point is not None:
             qs = qs.filter(Q(area__isnull=True) | Q(area__intersects=point))
         return Response(AlertSerializer(qs[:100], many=True).data)

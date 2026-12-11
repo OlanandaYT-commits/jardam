@@ -1,8 +1,12 @@
+import math
+
 from django.contrib.gis.geos import Point
 from rest_framework import serializers
 
 from .models import Incident, Report
-from .policy import display_point
+from .policy import display_point, visible_categories
+
+DESCRIPTION_MAX = 2000
 
 
 def feature_for(incident: Incident, role: str) -> dict:
@@ -35,7 +39,7 @@ def feature_for(incident: Incident, role: str) -> dict:
 class IncidentCreateSerializer(serializers.Serializer):
     category = serializers.ChoiceField(choices=Incident.Category.choices)
     title = serializers.CharField(max_length=200, required=False, allow_blank=True)
-    description = serializers.CharField(required=False, allow_blank=True)
+    description = serializers.CharField(required=False, allow_blank=True, max_length=DESCRIPTION_MAX)
     lat = serializers.FloatField(min_value=-90, max_value=90)
     lon = serializers.FloatField(min_value=-180, max_value=180)
     severity = serializers.IntegerField(min_value=1, max_value=5, required=False, default=2)
@@ -76,7 +80,7 @@ class IncidentCreateSerializer(serializers.Serializer):
 
 class ReportCreateSerializer(serializers.Serializer):
     category = serializers.ChoiceField(choices=Incident.Category.choices)
-    description = serializers.CharField(required=False, allow_blank=True)
+    description = serializers.CharField(required=False, allow_blank=True, max_length=DESCRIPTION_MAX)
     lat = serializers.FloatField(min_value=-90, max_value=90)
     lon = serializers.FloatField(min_value=-180, max_value=180)
     accuracy_m = serializers.IntegerField(min_value=1, max_value=100000, required=False, default=50)
@@ -87,8 +91,14 @@ class ReportCreateSerializer(serializers.Serializer):
     )
 
     def validate_category(self, value):
+        from .views import role_of
+
         if value == Incident.Category.SOS:
             raise serializers.ValidationError("Для SOS используйте /api/v1/sos/")
+        if value not in visible_categories(role_of(self.context["request"].user)):
+            raise serializers.ValidationError(
+                "Об этом не сообщают на общей карте: нажмите SOS или звоните 112"
+            )
         return value
 
     def validate(self, attrs):
@@ -114,6 +124,7 @@ class ReportCreateSerializer(serializers.Serializer):
         from agencies.routing import ensure_dispatches
 
         from .merge import attach_report, merge_report_into_incident
+        from .views import role_of
 
         user = self.context["request"].user
         point = Point(validated_data["lon"], validated_data["lat"], srid=4326)
@@ -127,7 +138,7 @@ class ReportCreateSerializer(serializers.Serializer):
         if validated_data.get("incident"):
             incident = attach_report(report, validated_data["incident"])
         else:
-            incident = merge_report_into_incident(report)
+            incident = merge_report_into_incident(report, role=role_of(user))
         ensure_dispatches(incident)
         return incident
 
@@ -147,11 +158,14 @@ class SOSMineSerializer(serializers.Serializer):
 
 
 def sos_description(device_info: dict) -> str:
-    """Что увидит оператор: точность места понятными словами."""
+    """Что увидит оператор: точность места понятными словами.
+
+    Остальное из device_info не сохраняем. И не отклоняем: SOS важнее формата.
+    """
     accuracy = device_info.get("accuracy_m")
-    if isinstance(accuracy, (int, float)) and 0 <= accuracy < 1_000_000:
+    if isinstance(accuracy, (int, float)) and math.isfinite(accuracy) and 0 <= accuracy < 1_000_000:
         return f"Точность места: около {round(accuracy)} м"
-    return f"device_info={device_info}" if device_info else ""
+    return ""
 
 
 def sos_status_for(incident: Incident) -> dict:

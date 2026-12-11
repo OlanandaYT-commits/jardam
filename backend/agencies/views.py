@@ -3,10 +3,10 @@ from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import status as http_status
-from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from accounts.permissions import IsAgencyOrAdmin
 from audit.models import AuditLog
 from incidents.models import Incident
 from incidents.serializers import feature_for
@@ -14,16 +14,6 @@ from incidents.views import role_of
 
 from .models import Dispatch
 from .serializers import DispatchSerializer
-
-
-class IsAgencyOrAdmin(BasePermission):
-    def has_permission(self, request, view):
-        user = request.user
-        return bool(
-            user
-            and user.is_authenticated
-            and (user.is_superuser or user.role in {"agency", "admin"})
-        )
 
 
 def agency_queryset(user):
