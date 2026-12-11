@@ -4,7 +4,8 @@ import { Fragment, useEffect } from "react";
 import { Circle, CircleMarker, MapContainer, Polygon, Popup, TileLayer, useMap, useMapEvents } from "react-leaflet";
 
 import type { IncidentFeature } from "../api/types";
-import { CATEGORY_COLORS, CITY_CENTER, timeAgo } from "../labels";
+import { t } from "../i18n";
+import { CATEGORY_COLORS, categoryName, CITY_CENTER, statusName, timeAgo } from "../labels";
 import { MyLocation } from "./MyLocation";
 
 export interface AlertArea {
@@ -95,11 +96,11 @@ export function IncidentMap({ incidents, alerts = [], selectedId, draft, showRad
               eventHandlers={{ click: () => onSelect?.(f.id) }}
             >
               <Popup>
-                <strong>{p.title || p.category_label}</strong>
+                <strong>{p.title || categoryName(p)}</strong>
                 <br />
-                {p.category_label} · {p.status_label}
+                {categoryName(p)} · {statusName(p)}
                 <br />
-                {timeAgo(p.occurred_at)} · сообщений: {p.report_count}
+                {t("{time} · сообщений: {n}", { time: timeAgo(p.occurred_at), n: p.report_count })}
               </Popup>
             </CircleMarker>
           </Fragment>

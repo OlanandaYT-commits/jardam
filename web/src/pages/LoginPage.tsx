@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
 
 import { useAuth } from "../auth";
+import { t } from "../i18n";
 
 export function LoginPage({ onDone }: { onDone: () => void }) {
   const { login, register } = useAuth();
@@ -31,9 +32,9 @@ export function LoginPage({ onDone }: { onDone: () => void }) {
   return (
     <div className="auth">
       <form className="login" onSubmit={submit}>
-        <h1>{isNew ? "Регистрация жителя" : "Вход"}</h1>
+        <h1>{isNew ? t("Регистрация жителя") : t("Вход")}</h1>
         <label>
-          {isNew ? "Телефон" : "Телефон или логин"}
+          {isNew ? t("Телефон") : t("Телефон или логин")}
           <input
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
@@ -44,12 +45,12 @@ export function LoginPage({ onDone }: { onDone: () => void }) {
         </label>
         {isNew && (
           <label>
-            Имя (необязательно)
+            {t("Имя (необязательно)")}
             <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" />
           </label>
         )}
         <label>
-          Пароль
+          {t("Пароль")}
           <input
             type="password"
             value={password}
@@ -57,17 +58,17 @@ export function LoginPage({ onDone }: { onDone: () => void }) {
             autoComplete={isNew ? "new-password" : "current-password"}
           />
         </label>
-        {isNew && <p className="hint">Не короче 8 символов и не только цифры.</p>}
+        {isNew && <p className="hint">{t("Не короче 8 символов и не только цифры.")}</p>}
         {error && <p className="error">{error}</p>}
         <button className="primary" disabled={busy || !phone || !password}>
-          {isNew ? "Зарегистрироваться" : "Войти"}
+          {isNew ? t("Зарегистрироваться") : t("Войти")}
         </button>
         <button type="button" className="link" onClick={switchMode} disabled={busy}>
-          {isNew ? "У меня уже есть аккаунт" : "Первый раз? Регистрация"}
+          {isNew ? t("У меня уже есть аккаунт") : t("Первый раз? Регистрация")}
         </button>
-        <p className="hint">Аккаунты служб выдаёт администратор.</p>
+        <p className="hint">{t("Аккаунты служб выдаёт администратор.")}</p>
         {/* На выложенном сайте код свой, подсказка с 0000 только мешала бы */}
-        {import.meta.env.DEV && <p className="hint">Демо: citizen, police, fire, ambulance, admin. Пароль 0000.</p>}
+        {import.meta.env.DEV && <p className="hint">{t("Демо: citizen, police, fire, ambulance, admin. Пароль 0000.")}</p>}
       </form>
     </div>
   );

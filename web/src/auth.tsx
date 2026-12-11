@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 
 import { api, tokens } from "./api/client";
 import type { components } from "./api/schema";
+import { t } from "./i18n";
 
 type User = components["schemas"]["User"];
 
@@ -39,7 +40,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(async (phone: string, code: string) => {
     const { data, response } = await api.POST("/api/v1/auth/login/", { body: { phone, code } });
     if (!response.ok || !data) {
-      return response.status === 401 ? "Неверный телефон или пароль" : "Не удалось войти";
+      return response.status === 401 ? t("Неверный телефон или пароль") : t("Не удалось войти");
     }
     const payload = data as unknown as { user: User; access: string; refresh: string };
     tokens.set(payload.access, payload.refresh);
@@ -51,7 +52,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data, error, response } = await api.POST("/api/v1/auth/register/", {
       body: { phone, password, display_name: name },
     });
-    if (!response.ok || !data) return errorText(error) || "Не удалось зарегистрироваться";
+    if (!response.ok || !data) return errorText(error) || t("Не удалось зарегистрироваться");
     const payload = data as unknown as { user: User; access: string; refresh: string };
     tokens.set(payload.access, payload.refresh);
     setUser(payload.user);
