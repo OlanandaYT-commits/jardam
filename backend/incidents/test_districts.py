@@ -38,7 +38,7 @@ class DistrictTests(TestCase):
 
     def alert(self, headline, area=None):
         Alert.objects.create(
-            category="storm", headline=headline, area=area, starts_at=timezone.now() - timedelta(hours=1)
+            category="frost", headline=headline, area=area, starts_at=timezone.now() - timedelta(hours=1)
         )
 
     def ids(self, **params):

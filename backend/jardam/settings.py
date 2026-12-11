@@ -259,6 +259,11 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": "Система оповещения и диспетчеризации: инциденты, SOS, ведомства, аудит.",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    # У событий и объявлений разные наборы с одним именем category
+    "ENUM_NAME_OVERRIDES": {
+        "CategoryEnum": "incidents.models.Incident.Category",
+        "AlertKindEnum": "alerts.models.Alert.Kind",
+    },
 }
 
 

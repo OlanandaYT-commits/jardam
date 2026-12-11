@@ -36,6 +36,40 @@ export interface paths {
         patch: operations["v1_admin_incidents_partial_update"];
         trace?: never;
     };
+    "/api/v1/agency/alerts/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Объявления на пульте: действующие и запланированные. */
+        get: operations["agency_alerts_list"];
+        put?: never;
+        /** @description Объявления на пульте: действующие и запланированные. */
+        post: operations["agency_alerts_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agency/alerts/{id}/end/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["agency_alerts_end"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/agency/dispatches/": {
         parameters: {
             query?: never;
@@ -447,16 +481,39 @@ export interface components {
             phone?: string;
             jurisdiction_radius_m?: number;
         };
+        AgencyAlert: {
+            /** Format: uuid */
+            readonly id: string;
+            source?: string;
+            external_id?: string | null;
+            category: components["schemas"]["AlertKindEnum"];
+            readonly category_label: string;
+            severity?: number;
+            headline: string;
+            description?: string;
+            district?: string;
+            /** @description GeoJSON Polygon, MultiPolygon или null (на весь город) */
+            readonly area: {
+                [key: string]: unknown;
+            } | null;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at?: string | null;
+            readonly can_end: boolean;
+        };
         Alert: {
             /** Format: uuid */
             readonly id: string;
             source?: string;
             external_id?: string | null;
-            category: components["schemas"]["CategoryEnum"];
+            category: components["schemas"]["AlertKindEnum"];
+            readonly category_label: string;
             severity?: number;
             headline: string;
             description?: string;
-            /** @description GeoJSON Polygon или null (на весь город) */
+            district?: string;
+            /** @description GeoJSON Polygon, MultiPolygon или null (на весь город) */
             readonly area: {
                 [key: string]: unknown;
             } | null;
@@ -465,6 +522,36 @@ export interface components {
             /** Format: date-time */
             ends_at?: string | null;
         };
+        AlertCreate: {
+            category: components["schemas"]["AlertKindEnum"];
+            /** @default 2 */
+            severity: number;
+            headline: string;
+            /** @default  */
+            description: string;
+            /**
+             * @description Пусто — на весь город
+             * @default
+             */
+            district: string;
+            /** Format: date-time */
+            ends_at: string;
+        };
+        /**
+         * @description * `earthquake` - Подземные толчки
+         *     * `frost` - Сильный мороз
+         *     * `heat` - Сильная жара
+         *     * `snow_ice` - Снегопад и гололёд
+         *     * `mudflow` - Сель и оползни
+         *     * `avalanche` - Лавинная опасность
+         *     * `smog` - Загрязнение воздуха
+         *     * `wind` - Сильный ветер
+         *     * `outage` - Отключение света, газа или воды
+         *     * `flood` - Паводок
+         *     * `other` - Другое
+         * @enum {string}
+         */
+        AlertKindEnum: "earthquake" | "frost" | "heat" | "snow_ice" | "mudflow" | "avalanche" | "smog" | "wind" | "outage" | "flood" | "other";
         AuditLog: {
             readonly id: number;
             /** Format: date-time */
@@ -481,7 +568,9 @@ export interface components {
          * @description * `fire` - Пожар
          *     * `flood` - Подтопление
          *     * `accident` - ДТП
-         *     * `storm` - Ураган
+         *     * `quake` - Разрушения после толчков
+         *     * `mudflow` - Сель или оползень
+         *     * `gas_leak` - Утечка газа
          *     * `medical` - Медицина
          *     * `crime_violent` - Насильственное преступление
          *     * `crime_property` - Имущественное преступление
@@ -489,7 +578,7 @@ export interface components {
          *     * `other` - Другое
          * @enum {string}
          */
-        CategoryEnum: "fire" | "flood" | "accident" | "storm" | "medical" | "crime_violent" | "crime_property" | "sos" | "other";
+        CategoryEnum: "fire" | "flood" | "accident" | "quake" | "mudflow" | "gas_leak" | "medical" | "crime_violent" | "crime_property" | "sos" | "other";
         Dispatch: {
             /** Format: uuid */
             readonly id: string;
@@ -728,6 +817,71 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    agency_alerts_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgencyAlert"][];
+                };
+            };
+        };
+    };
+    agency_alerts_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertCreate"];
+                "application/x-www-form-urlencoded": components["schemas"]["AlertCreate"];
+                "multipart/form-data": components["schemas"]["AlertCreate"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgencyAlert"];
+                };
+            };
+        };
+    };
+    agency_alerts_end: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgencyAlert"];
                 };
             };
         };

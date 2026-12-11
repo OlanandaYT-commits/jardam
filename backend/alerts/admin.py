@@ -6,7 +6,7 @@ from .models import Alert, Subscription
 
 @admin.register(Alert)
 class AlertAdmin(gis_admin.GISModelAdmin):
-    list_display = ("headline", "category", "severity", "starts_at", "ends_at")
+    list_display = ("headline", "category", "severity", "district", "agency", "starts_at", "ends_at")
     list_filter = ("category", "severity")
     search_fields = ("headline", "source")
 
