@@ -14,34 +14,25 @@
 
 ## Как обновить сайт
 
-Живой сайт: <https://jardam-r8nu.onrender.com>. Render следит за веткой `infra/render` и выкладывает каждую отправку в неё.
+Живой сайт: <https://jardam-r8nu.onrender.com>. Render следит за веткой `main` с включённым Auto-Deploy: слияние релизного PR в `main` выкладывается автоматически за минуту-две.
 
-1. Всё нужное уже слито в `develop`.
-2. Перенесите в ветку сайта, пока без отправки:
+## Как обновить сайт
 
-```bash
-git switch infra/render && git pull && git merge origin/develop
-```
-
-3. Проверьте тесты:
+1. Всё нужное слито в `develop` и проверено локально.
+2. Создайте релизный PR `develop → main` и слейте его. Отдельная ветка сайта не нужна.
+3. Проверьте, что деплой прошёл: панель Render → сервис `jardam` → Events, запись «Deploy live» с нужным коммитом.
+4. Проверьте сайт:
 
 ```bash
-(cd backend && .venv/bin/python manage.py test --noinput)
+curl -s https://jardam-r8nu.onrender.com/api/v1/health/
+DEMO_LOGIN_CODE=<код> python3 scripts/demo-smoke.py https://jardam-r8nu.onrender.com
 ```
 
-И образ, так же, как его соберёт Render (нужен запущенный Docker):
+Если сборка на Render упала, смотрите лог сервиса в панели; предыдущая версия остаётся живой.
 
-```bash
-docker build -f Dockerfile.render -t jardam-check .
-```
+**Важно:** у бесплатного тарифа сборка переиспользует слои Docker. Поэтому дата статики (`Last-Modified`) может остаться от прошлой сборки — это не признак того, что деплой не прошёл. Смотрите Events в панели Render.
 
-4. Только если сборка и тесты прошли:
-
-```bash
-git push origin infra/render && git switch develop
-```
-
-5. Через несколько минут откройте сайт и `/api/v1/health/`. Если сборка на Render упала, смотрите логи сервиса в панели Render.
+Ветка `infra/render` больше не используется: сайт из неё не собирается.
 
 ## Ограничения бесплатного тарифа
 
