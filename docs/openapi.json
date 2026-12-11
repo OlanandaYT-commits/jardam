@@ -184,6 +184,91 @@
                 }
             }
         },
+        "/api/v1/agency/incidents/{id}/photos/": {
+            "get": {
+                "operationId": "agency_incident_photos_list",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "v1"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/Photo"
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/agency/incidents/{id}/photos/{photo_id}/": {
+            "get": {
+                "operationId": "agency_incident_photo",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "photo_id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "v1"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "image/jpeg": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/v1/agency/incidents/{id}/status/": {
             "post": {
                 "operationId": "v1_agency_incidents_status_create",
@@ -1310,6 +1395,37 @@
                     "phone"
                 ]
             },
+            "Photo": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "readOnly": true
+                    },
+                    "width": {
+                        "type": "integer",
+                        "maximum": 2147483647,
+                        "minimum": 0
+                    },
+                    "height": {
+                        "type": "integer",
+                        "maximum": 2147483647,
+                        "minimum": 0
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "created_at",
+                    "height",
+                    "id",
+                    "width"
+                ]
+            },
             "Register": {
                 "type": "object",
                 "description": "Регистрация только для жителей. Аккаунты служб заводит администратор в /admin/.",
@@ -1367,6 +1483,12 @@
                         "format": "uuid",
                         "nullable": true,
                         "description": "«Я тоже вижу»: подтвердить существующий инцидент вместо поиска по месту"
+                    },
+                    "photo": {
+                        "type": "string",
+                        "format": "binary",
+                        "writeOnly": true,
+                        "description": "Фото (JPEG, PNG, WebP до 10 МБ), только в multipart/form-data. Видят только службы"
                     }
                 },
                 "required": [

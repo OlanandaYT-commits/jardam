@@ -97,7 +97,7 @@ if not DEBUG:
     # Скрипты и запросы — только свои; картинки ещё и плитки карты.
     SECURE_CSP = {
         "default-src": [CSP.SELF],
-        "img-src": [CSP.SELF, "data:", "https://*.tile.openstreetmap.org"],
+        "img-src": [CSP.SELF, "data:", "blob:", "https://*.tile.openstreetmap.org"],
         "style-src": [CSP.SELF, CSP.UNSAFE_INLINE],  # Leaflet ставит стили в атрибуты
         "object-src": [CSP.NONE],
         "base-uri": [CSP.SELF],

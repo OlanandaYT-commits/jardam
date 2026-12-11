@@ -1,10 +1,17 @@
+from datetime import timedelta
+from io import BytesIO
+from unittest.mock import patch
+
 from django.contrib.gis.geos import Point
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
+from django.utils import timezone
+from PIL import Image
 from rest_framework.test import APIClient
 
 from agencies.models import Agency
 from accounts.models import User
-from incidents.models import Incident
+from incidents.models import Incident, Report, ReportPhoto
 from incidents.policy import GRID_M, METERS_PER_DEGREE, display_point, distance_m
 
 
@@ -326,3 +333,90 @@ class ReportSecurityTests(TestCase):
         response = self.client.post("/api/v1/sos/", body, format="json")
         self.assertEqual(response.status_code, 201)
         self.assertEqual(Incident.objects.get(pk=response.data["incident_id"]).description, "")
+
+
+def picture(size=(3000, 2000), fmt="JPEG", **save):
+    output = BytesIO()
+    Image.new("RGB", size, "red").save(output, fmt, **save)
+    return SimpleUploadedFile(f"photo.{fmt.lower()}", output.getvalue())
+
+
+class ReportPhotoTests(TestCase):
+    def setUp(self):
+        self.point = Point(74.612204, 42.874621, srid=4326)
+        self.citizen = User.objects.create_user(username="ph1", password="x")
+        self.fire = Agency.objects.create(name="Пожарные", type=Agency.Type.FIRE, center=self.point)
+        self.operator = User.objects.create_user(
+            username="phop", password="x", role=User.Role.AGENCY, agency=self.fire
+        )
+        self.client = APIClient()
+        self.client.force_authenticate(self.citizen)
+
+    def send(self, photo):
+        data = {"category": "fire", "lat": 42.874621, "lon": 74.612204, "photo": photo}
+        return self.client.post("/api/v1/reports/", data, format="multipart")
+
+    def photos_url(self, incident_id):
+        return f"/api/v1/agency/incidents/{incident_id}/photos/"
+
+    def test_photo_is_resized_and_loses_metadata(self):
+        exif = Image.Exif()
+        exif[0x010F] = "SecretPhone"
+        exif.get_ifd(0x8825)[1] = "N"  # блок GPS
+        response = self.send(picture(exif=exif, comment=b"SecretComment"))
+        self.assertEqual(response.status_code, 201, response.data)
+        stored = bytes(ReportPhoto.objects.get().image)
+        self.assertNotIn(b"SecretPhone", stored)
+        self.assertNotIn(b"SecretComment", stored)
+        with Image.open(BytesIO(stored)) as image:
+            self.assertEqual(len(image.getexif()), 0)
+            self.assertEqual(image.size, (1600, 1067))
+
+    def test_not_a_picture_is_rejected_without_report(self):
+        response = self.send(SimpleUploadedFile("x.jpg", b"<script>alert(1)</script>"))
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("photo", response.data)
+        self.assertFalse(Report.objects.exists())
+
+    def test_too_big_file_is_rejected(self):
+        with patch("incidents.photos.MAX_UPLOAD_BYTES", 100):
+            response = self.send(picture())
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Report.objects.exists())
+
+    def test_daily_limit(self):
+        with patch("incidents.serializers.PHOTOS_PER_DAY", 1):
+            self.assertEqual(self.send(picture((10, 10), "PNG")).status_code, 201)
+            self.assertEqual(self.send(picture((10, 10))).status_code, 400)
+            ReportPhoto.objects.update(created_at=timezone.now() - timedelta(days=2))
+            self.assertEqual(self.send(picture((10, 10))).status_code, 201)
+
+    def test_only_agency_from_the_queue_gets_photos(self):
+        incident_id = self.send(picture((10, 10))).data["id"]
+        url = self.photos_url(incident_id)
+        photo_url = f"{url}{ReportPhoto.objects.get().id}/"
+
+        # житель, даже автор, и аноним не получают ни списка, ни файла
+        for path in (url, photo_url):
+            self.assertEqual(self.client.get(path).status_code, 403)
+            self.assertEqual(APIClient().get(path).status_code, 401)
+
+        self.client.force_authenticate(self.operator)
+        listing = self.client.get(url)
+        self.assertEqual([p["id"] for p in listing.data], [str(ReportPhoto.objects.get().id)])
+        image = self.client.get(photo_url)
+        self.assertEqual(image["Content-Type"], "image/jpeg")
+        self.assertIn("no-store", image["Cache-Control"])
+
+        police = Agency.objects.create(name="Милиция", type=Agency.Type.POLICE, center=self.point)
+        stranger = User.objects.create_user(
+            username="phst", password="x", role=User.Role.AGENCY, agency=police
+        )
+        Incident.objects.get(pk=incident_id).dispatches.filter(agency=police).delete()
+        self.client.force_authenticate(stranger)
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertEqual(self.client.get(photo_url).status_code, 404)
+
+    def test_public_answer_has_no_photo(self):
+        response = self.send(picture((10, 10)))
+        self.assertNotIn("photo", str(response.data))
