@@ -7,11 +7,10 @@ import { useAuth } from "../auth";
 import { IncidentMap } from "../components/IncidentMap";
 import { t } from "../i18n";
 import { CATEGORY_COLORS, categoryName, formatDuration, STATUS_ACTIONS, statusName, timeAgo } from "../labels";
+import { ACTIVE_STATUSES } from "../mapQuery";
 import { usePolling } from "../usePolling";
 
 type Dispatch = components["schemas"]["Dispatch"];
-
-const ACTIVE = "new,verified,in_progress";
 
 const isOpenSos = (f: IncidentFeature) =>
   f.properties.category === "sos" && f.properties.status !== "resolved" && f.properties.status !== "false_alarm";
@@ -29,7 +28,7 @@ export function ConsolePage() {
 
   const load = async () => {
     const [inc, disp, st] = await Promise.all([
-      api.GET("/api/v1/agency/incidents/", { params: { query: showClosed ? {} : { status: ACTIVE } } as never }),
+      api.GET("/api/v1/agency/incidents/", { params: { query: showClosed ? {} : { status: ACTIVE_STATUSES } } as never }),
       api.GET("/api/v1/agency/dispatches/"),
       api.GET("/api/v1/agency/stats/"),
     ]);

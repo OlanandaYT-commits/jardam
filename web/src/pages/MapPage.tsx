@@ -8,6 +8,7 @@ import { type AlertArea, IncidentMap } from "../components/IncidentMap";
 import { SosButton, SosCard, useSos } from "../components/Sos";
 import { t, type TextKey } from "../i18n";
 import { CATEGORIES, CATEGORY_COLORS, categoryName, EMERGENCY_NUMBERS, statusName, timeAgo } from "../labels";
+import { mapQuery } from "../mapQuery";
 import { usePolling } from "../usePolling";
 
 type Alert = components["schemas"]["Alert"];
@@ -26,11 +27,10 @@ export function MapPage({ onLogin }: { onLogin: () => void }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const citizen = !user || user.role === "citizen"; // службам SOS ни к чему
   const sos = useSos(user && citizen ? user.id : null);
+  const [showClosed, setShowClosed] = useState(false);
 
   const load = async () => {
-    const query: Record<string, string> = {};
-    if (bbox) query.bbox = bbox;
-    if (categories.length) query.categories = categories.join(",");
+    const query = mapQuery({ bbox, categories, privileged: !citizen, showClosed });
     const [inc, al] = await Promise.all([
       api.GET("/api/v1/incidents/", { params: { query } }),
       api.GET("/api/v1/alerts/"),
@@ -41,7 +41,7 @@ export function MapPage({ onLogin }: { onLogin: () => void }) {
     }
     if (al.data) setAlerts(al.data);
   };
-  usePolling(load, 10_000, [bbox, categories.join(",")]);
+  usePolling(load, 10_000, [bbox, categories.join(","), citizen, showClosed]);
 
   const alertAreas: AlertArea[] = useMemo(
     () =>
@@ -82,7 +82,14 @@ export function MapPage({ onLogin }: { onLogin: () => void }) {
         </div>
 
         <section>
-          <h2>{loaded ? t("События на карте: {n}", { n: incidents.length }) : t("Загружаем события…")}</h2>
+          <div className="row between">
+            <h2>{loaded ? t("События на карте: {n}", { n: incidents.length }) : t("Загружаем события…")}</h2>
+            {!citizen && (
+              <label className="hint">
+                <input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} /> {t("показать закрытые")}
+              </label>
+            )}
+          </div>
           {loaded && incidents.length === 0 && <p className="hint">{t("Здесь тихо. Отодвиньте карту или снимите фильтр.")}</p>}
           <ul className="list">
             {incidents.map((f) => (
