@@ -1,0 +1,45 @@
+/* Палитры Нурамира (@999Squiz). Наша тема — значения по умолчанию в styles.css и landing.css. */
+:root[data-theme="light"] {
+  --ink: #27272a; --ink-soft: #6b6761; --snow: #faf8f5; --paper: #fff; --side: #f3ede4; --hover: #ece4d8;
+  --line: #e2d9cc; --field-line: #e2d9cc; --signal: #dc2626; --ok: #15803d; --accent: #c2410c;
+  --bar-bg: #f3ede4; --bar-ink: #27272a; --bar-muted: #6b6761; --bar-line: #d6cbbb;
+  --tab-bg: #ffe4cc; --tab-ink: #7c2d12;
+  --btn: #c2410c; --btn-hover: #9a3412; --btn-ink: #fff;
+  --solid-bg: #c2410c; --solid-ink: #fff; --chip-on-bg: #ffe4cc; --chip-on-ink: #7c2d12;
+  --urgent: #fef2f2; --done-bg: #f0fdf4; --photo-bg: #f3ede4;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #e5e7eb; --ink-soft: #9ca3af; --snow: #16171a; --paper: #282b32; --side: #1f2126; --hover: #32363f;
+  --line: #383c46; --field-line: #383c46; --signal: #dc2626; --ok: #4ade80; --accent: #f97316;
+  --bar-bg: #1f2126; --bar-ink: #e5e7eb; --bar-muted: #9ca3af; --bar-line: #4b505c;
+  --tab-bg: #3d2616; --tab-ink: #fdba74;
+  --btn: #f97316; --btn-hover: #ea580c; --btn-ink: #18130e;
+  --solid-bg: #f97316; --solid-ink: #18130e; --chip-on-bg: #3d2616; --chip-on-ink: #fdba74;
+  --urgent: rgb(153 27 27 / .22); --done-bg: rgb(22 101 52 / .24); --photo-bg: #1f2126;
+}
+
+:root[data-theme="light"] .landing {
+  --l-ground: #faf8f5; --l-alt: #f3ede4; --l-line: #e2d9cc; --l-text: #27272a; --l-accent: #c2410c;
+  --l-action: #c2410c; --l-action-hover: #9a3412; --l-on-action: #fff; --l-inverse: #27272a;
+  --l-card: #fff; --l-card-ink: #27272a; --l-muted: #6b6761; --l-rule: #e2d9cc;
+  --l-block: #e2d9cc; --l-street: #f3ede4; --l-road: #fff;
+}
+
+:root[data-theme="dark"] .landing {
+  --l-ground: #16171a; --l-alt: #1f2126; --l-line: #383c46; --l-text: #e5e7eb; --l-accent: #f97316;
+  --l-action: #f97316; --l-action-hover: #ea580c; --l-on-action: #18130e; --l-inverse: #0e0f11;
+  --l-card: #282b32; --l-card-ink: #e5e7eb; --l-muted: #9ca3af; --l-rule: #383c46;
+  --l-hover: rgb(255 255 255 / .08); --l-lift: 0 1px 2px rgb(0 0 0 / .4), 0 12px 28px rgb(0 0 0 / .35);
+  --l-block: #24272d; --l-street: #2f333b; --l-road: #3a3f49;
+}
+
+/* Тёмная карта */
+:root[data-theme="dark"] .leaflet-tile-pane { filter: brightness(0.76) contrast(1.06) saturate(0.7); }
+:root[data-theme="dark"] .leaflet-control-zoom a { background: var(--paper); border-color: var(--line); color: var(--ink); }
+:root[data-theme="dark"] .leaflet-control-attribution { background: rgb(22 23 26 / .85); color: var(--ink-soft); }
+:root[data-theme="dark"] .leaflet-control-attribution a { color: var(--ink); }
+:root[data-theme="dark"] .leaflet-popup-content-wrapper,
+:root[data-theme="dark"] .leaflet-popup-tip { background: var(--paper); color: var(--ink); }
+:root[data-theme="dark"] .leaflet-container { background: var(--snow); }

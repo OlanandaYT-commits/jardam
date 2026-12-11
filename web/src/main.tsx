@@ -1,5 +1,7 @@
 import "@fontsource-variable/golos-text";
 import "./styles.css";
+import "./themes.css";
+import "./theme";
 
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

@@ -5,6 +5,7 @@ import type { components } from "../api/schema";
 import type { FeatureCollection, IncidentFeature } from "../api/types";
 import { useAuth } from "../auth";
 import { type AlertArea, IncidentMap } from "../components/IncidentMap";
+import { SidebarDrawer } from "../components/SidebarDrawer";
 import { SosButton, SosCard, useSos } from "../components/Sos";
 import { type District, findDistrict } from "../district";
 import { t, type TextKey } from "../i18n";
@@ -71,7 +72,7 @@ export function MapPage({ onLogin }: { onLogin: () => void }) {
 
   return (
     <div className="layout">
-      <aside className="sidebar">
+      <SidebarDrawer label={loaded ? t("Что происходит · {n}", { n: incidents.length }) : t("Что происходит")}>
         <nav className="numbers" aria-label={t("Экстренные телефоны")}>
           {EMERGENCY_NUMBERS.map(([number, label]) => (
             <a key={number} href={`tel:${number}`}>
@@ -137,7 +138,7 @@ export function MapPage({ onLogin }: { onLogin: () => void }) {
             ))}
           </ul>
         </section>
-      </aside>
+      </SidebarDrawer>
 
       <div className={picking ? "stage picking" : "stage"}>
         <IncidentMap
