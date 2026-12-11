@@ -42,6 +42,7 @@ for part in "$@"; do
       [ -d "$root/web/node_modules" ] || step "npm ci" web npm ci
       step "типы API свежие" web sh -c \
         "npx openapi-typescript ../docs/openapi.json -o '$tmp/schema.d.ts' && diff -q '$tmp/schema.d.ts' src/api/schema.d.ts"
+      step "тесты" web npm test
       step "сборка" web npm run build
       ;;
     mobile)
