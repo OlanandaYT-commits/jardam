@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../i18n.dart';
+import 'motion.dart';
 
 const sosHoldDuration = Duration(seconds: 2);
 
@@ -82,43 +83,48 @@ class _SosButtonState extends State<SosButton> with SingleTickerProviderStateMix
           dimension: _size,
           child: AnimatedBuilder(
             animation: _hold,
-            builder: (context, _) => Stack(
-              alignment: Alignment.center,
-              children: [
-                SizedBox.square(
-                  dimension: _size - 6,
-                  child: CircularProgressIndicator(
-                    value: _hold.value,
-                    strokeWidth: 6,
-                    color: Theme.of(context).colorScheme.onSurface,
+            builder: (context, _) => AnimatedScale(
+              // Пока держат, кнопка чуть растёт.
+              scale: _hold.value > 0 && !MediaQuery.disableAnimationsOf(context) ? 1.08 : 1,
+              duration: tapDuration,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  SizedBox.square(
+                    dimension: _size - 6,
+                    child: CircularProgressIndicator(
+                      value: _hold.value,
+                      strokeWidth: 6,
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
                   ),
-                ),
-                Container(
-                  width: _size - 16,
-                  height: _size - 16,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFD6122A),
-                    shape: BoxShape.circle,
-                    boxShadow: [BoxShadow(blurRadius: 8, color: Colors.black26)],
+                  Container(
+                    width: _size - 16,
+                    height: _size - 16,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFD6122A),
+                      shape: BoxShape.circle,
+                      boxShadow: [BoxShadow(blurRadius: 8, color: Colors.black26)],
+                    ),
+                    alignment: Alignment.center,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text(
+                          'SOS',
+                          textScaler: TextScaler.noScaling,
+                          style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
+                        ),
+                        Text(
+                          _hold.value > 0 ? tr('держите') : tr('держать 2 с'),
+                          textScaler: TextScaler.noScaling,
+                          style: const TextStyle(color: Colors.white, fontSize: 10),
+                        ),
+                      ],
+                    ),
                   ),
-                  alignment: Alignment.center,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text(
-                        'SOS',
-                        textScaler: TextScaler.noScaling,
-                        style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
-                      ),
-                      Text(
-                        _hold.value > 0 ? tr('держите') : tr('держать 2 с'),
-                        textScaler: TextScaler.noScaling,
-                        style: const TextStyle(color: Colors.white, fontSize: 10),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { type Lang, LANGS, setLang, t, useLang } from "../i18n";
+import { Icon } from "../icons";
 import { setTheme, THEMES, useTheme } from "../theme";
 
 /** Кнопка «Настройки»: тема и язык. */
@@ -30,7 +31,7 @@ export function Settings() {
   return (
     <div className="settings" ref={root}>
       <button type="button" className="settings-button" aria-expanded={open} aria-label={t("Настройки")} title={t("Настройки")} onClick={() => setOpen(!open)}>
-        <span aria-hidden="true">⚙</span>
+        <Icon name="settings" />
       </button>
       {open && (
         <div className="settings-panel" role="dialog" aria-label={t("Настройки")}>

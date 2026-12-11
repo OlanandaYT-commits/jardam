@@ -62,6 +62,7 @@ INSTALLED_APPS = [
     "agencies",
     "alerts",
     "audit",
+    "translations",
 ]
 
 MIDDLEWARE = [
@@ -221,6 +222,7 @@ REST_FRAMEWORK = {
         "reports": env("THROTTLE_REPORTS", default="10/min"),
         "sos": env("THROTTLE_SOS", default="5/min"),
         "refresh": env("THROTTLE_REFRESH", default="60/min"),
+        "translate": env("THROTTLE_TRANSLATE", default="60/min"),
         # С запасом: у мобильных операторов за одним IP много людей.
         "anon": env("THROTTLE_ANON", default="300/min"),
         "user": env("THROTTLE_USER", default="300/min"),

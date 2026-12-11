@@ -6,11 +6,33 @@ import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../i18n.dart';
+import '../widgets/motion.dart';
 
-class MapButtons extends StatelessWidget {
+class MapButtons extends StatefulWidget {
   final MapController controller;
 
   const MapButtons({super.key, required this.controller});
+
+  @override
+  State<MapButtons> createState() => _MapButtonsState();
+}
+
+class _MapButtonsState extends State<MapButtons> with SingleTickerProviderStateMixin {
+  late final MapFlight _flight;
+
+  MapController get controller => widget.controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _flight = MapFlight(controller, this);
+  }
+
+  @override
+  void dispose() {
+    _flight.dispose();
+    super.dispose();
+  }
 
   Future<void> _goToMe(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
@@ -31,7 +53,11 @@ class MapButtons extends StatelessWidget {
       }
       final position = await Geolocator.getCurrentPosition();
       if (!context.mounted) return;
-      controller.move(LatLng(position.latitude, position.longitude), 15);
+      _flight.to(
+        center: LatLng(position.latitude, position.longitude),
+        zoom: 15,
+        animate: !MediaQuery.disableAnimationsOf(context),
+      );
     } catch (e) {
       show(tr('Не удалось определить местоположение'));
     }
@@ -44,17 +70,19 @@ class MapButtons extends StatelessWidget {
     required VoidCallback onPressed,
   }) {
     final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: scheme.surface,
-      elevation: 3,
-      borderRadius: BorderRadius.circular(16),
-      child: IconButton(
-        tooltip: tooltip,
-        onPressed: onPressed,
-        icon: icon,
-        iconSize: 30,
-        color: scheme.onSurface,
-        padding: const EdgeInsets.all(14),
+    return PressScale(
+      child: Material(
+        color: scheme.surface,
+        elevation: 3,
+        borderRadius: BorderRadius.circular(16),
+        child: IconButton(
+          tooltip: tooltip,
+          onPressed: onPressed,
+          icon: icon,
+          iconSize: 30,
+          color: scheme.onSurface,
+          padding: const EdgeInsets.all(14),
+        ),
       ),
     );
   }
@@ -85,7 +113,7 @@ class MapButtons extends StatelessWidget {
                   return Transform.rotate(angle: (rotation - 45) * math.pi / 180, child: const Icon(Icons.explore));
                 },
               ),
-              onPressed: () => controller.rotate(0),
+              onPressed: () => _flight.to(rotation: 0, animate: !MediaQuery.disableAnimationsOf(context)),
             ),
           ],
         ),

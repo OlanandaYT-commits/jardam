@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models.dart';
 import '../sos.dart';
 import 'emergency.dart';
+import 'motion.dart';
 import '../i18n.dart';
 
 (String, String) _problemText(SosProblem problem) => switch (problem) {
@@ -59,34 +60,37 @@ class SosCard extends StatelessWidget {
     final closed = step == null && problem == null && signal?.state == 'closed';
     final offline = step == null && problem == null && sos.stale && !closed;
 
-    return Card(
-      color: color,
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Semantics(liveRegion: true, child: Text(title, style: Theme.of(context).textTheme.titleMedium)),
-            if (text.isNotEmpty) Text(text),
-            if (step != null) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator()),
-            if (offline) Text(tr('Нет связи: статус мог измениться.')),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                if (!closed) const Call112Button(),
-                if (problem == SosProblem.location || step == SosStep.locating)
-                  FilledButton.tonal(onPressed: onPickOnMap, child: Text(tr('Отметить на карте'))),
-                if (problem == SosProblem.send) FilledButton.tonal(onPressed: sos.retry, child: Text(tr('Повторить'))),
-                if (problem != null || step == SosStep.locating)
-                  TextButton(onPressed: sos.cancel, child: Text(problem != null ? tr('Закрыть') : tr('Отмена'))),
-                if (closed) TextButton(onPressed: sos.dismiss, child: Text(tr('Понятно'))),
-              ],
-            ),
-            if (problem != null || offline) ...[const SizedBox(height: 8), const EmergencyNumbers()],
-          ],
+    return AppearIn(
+      child: Card(
+        color: color,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(liveRegion: true, child: Text(title, style: Theme.of(context).textTheme.titleMedium)),
+              if (text.isNotEmpty) Text(text),
+              if (step != null) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator()),
+              if (offline) Text(tr('Нет связи: статус мог измениться.')),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  if (!closed) const Call112Button(),
+                  if (problem == SosProblem.location || step == SosStep.locating)
+                    FilledButton.tonal(onPressed: onPickOnMap, child: Text(tr('Отметить на карте'))),
+                  if (problem == SosProblem.send)
+                    FilledButton.tonal(onPressed: sos.retry, child: Text(tr('Повторить'))),
+                  if (problem != null || step == SosStep.locating)
+                    TextButton(onPressed: sos.cancel, child: Text(problem != null ? tr('Закрыть') : tr('Отмена'))),
+                  if (closed) TextButton(onPressed: sos.dismiss, child: Text(tr('Понятно'))),
+                ],
+              ),
+              if (problem != null || offline) ...[const SizedBox(height: 8), const EmergencyNumbers()],
+            ],
+          ),
         ),
       ),
     );

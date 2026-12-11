@@ -37,7 +37,6 @@
 
 /* Тёмная карта */
 :root[data-theme="dark"] .leaflet-tile-pane { filter: brightness(0.76) contrast(1.06) saturate(0.7); }
-:root[data-theme="dark"] .leaflet-control-zoom a { background: var(--paper); border-color: var(--line); color: var(--ink); }
 :root[data-theme="dark"] .leaflet-control-attribution { background: rgb(22 23 26 / .85); color: var(--ink-soft); }
 :root[data-theme="dark"] .leaflet-control-attribution a { color: var(--ink); }
 :root[data-theme="dark"] .leaflet-popup-content-wrapper,

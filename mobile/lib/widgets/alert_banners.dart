@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models.dart';
 import '../i18n.dart';
+import 'motion.dart';
 
 const maxAlertBanners = 2;
 
@@ -15,6 +16,7 @@ class AlertBanners extends StatelessWidget {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      sheetAnimationStyle: sheetMotion,
       builder: (context) => SafeArea(
         child: ConstrainedBox(
           constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.7),
@@ -44,15 +46,18 @@ class AlertBanners extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final a in alerts.take(maxAlertBanners))
-          Card(
-            color: scheme.tertiaryContainer,
-            child: ListTile(
-              dense: true,
-              iconColor: scheme.onTertiaryContainer,
-              textColor: scheme.onTertiaryContainer,
-              leading: const Icon(Icons.warning_amber),
-              title: Text(a.headline, maxLines: 2, overflow: TextOverflow.ellipsis),
-              onTap: () => _open(context, [a]),
+          AppearIn(
+            key: ValueKey(a.id),
+            child: Card(
+              color: scheme.tertiaryContainer,
+              child: ListTile(
+                dense: true,
+                iconColor: scheme.onTertiaryContainer,
+                textColor: scheme.onTertiaryContainer,
+                leading: const Icon(Icons.warning_amber),
+                title: Text(a.headline, maxLines: 2, overflow: TextOverflow.ellipsis),
+                onTap: () => _open(context, [a]),
+              ),
             ),
           ),
         if (hidden > 0)
