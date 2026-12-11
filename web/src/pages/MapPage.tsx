@@ -109,6 +109,7 @@ export function MapPage({ onLogin }: { onLogin: () => void }) {
           selectedId={selectedId}
           draft={draft}
           showRadius
+          showMyLocation
           onSelect={setSelectedId}
           onBoundsChange={setBbox}
           onMapClick={(lat, lon) => {
