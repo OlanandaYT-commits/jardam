@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from incidents.models import ReportPhoto
+
 from .models import Agency, Dispatch
 
 
@@ -28,3 +30,9 @@ class DispatchSerializer(serializers.ModelSerializer):
             "closed_at",
             "created_at",
         )
+
+
+class PhotoSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ReportPhoto
+        fields = ("id", "width", "height", "created_at")

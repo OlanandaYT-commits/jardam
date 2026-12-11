@@ -1,10 +1,22 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'config.dart';
 import 'models.dart';
+import 'phone.dart';
+
+const citizenOnlyMessage = 'Приложение для жителей. Службам — пульт на сайте';
+const sessionExpiredMessage = 'Сессия истекла. Войдите ещё раз';
+const noConnectionMessage = 'Нет связи с сервером';
+const badResponseMessage = 'Сервер ответил непонятно. Попробуйте позже';
+
+/// Ключ кэша карты в SharedPreferences: стирается при выходе.
+const mapCacheKey = 'jardam.cache.map';
 
 class ApiException implements Exception {
   ApiException(this.message, [this.status]);
@@ -16,79 +28,235 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
-/// Клиент API бэкенда. Хранит токены и сам обновляет access по refresh.
+/// Клиент API бэкенда: токены, пробуждение сервера, обновление access по refresh.
 class Api {
-  Api._();
-
-  static final Api instance = Api._();
+  Api({
+    http.Client? client,
+    this._storage = const FlutterSecureStorage(),
+    String baseUrl = apiUrl,
+    this.timeout = requestTimeout,
+    this.noticeDelay = wakeNoticeDelay,
+    this.retryDelay = wakeRetryDelay,
+    this.attemptTimeout = wakeAttemptTimeout,
+    this.deadline = wakeDeadline,
+  }) : _client = client ?? http.Client(),
+       _base = baseUrl.replaceFirst(RegExp(r'/+$'), '');
 
   static const _accessKey = 'jardam.access';
   static const _refreshKey = 'jardam.refresh';
+  static const _roleKey = 'jardam.role';
 
-  final _http = http.Client();
+  final http.Client _client;
+  final FlutterSecureStorage _storage;
+  final String _base;
+  final Duration timeout;
+  final Duration noticeDelay;
+  final Duration retryDelay;
+  final Duration attemptTimeout;
+  final Duration deadline;
+
   String? _access;
   String? _refresh;
 
-  bool get isLoggedIn => _access != null;
+  /// Растёт при каждом входе и выходе: ответы из прошлой сессии ничего не меняют.
+  int _session = 0;
+  Future<void>? _refreshing;
+  Future<void>? _waking;
+  DateTime? _awakeAt;
+
+  final loggedIn = ValueNotifier<bool>(false);
+
+  /// true, пока ждём, что сервер проснётся.
+  final waking = ValueNotifier<bool>(false);
+
+  /// Подтверждено, что вошёл житель. Без этого карту не показываем.
+  bool roleConfirmed = false;
+
+  /// Почему вернулись на экран входа.
+  String? notice;
+
+  // --- Хранение токенов ---
 
   Future<void> loadTokens() async {
-    final prefs = await SharedPreferences.getInstance();
-    _access = prefs.getString(_accessKey);
-    _refresh = prefs.getString(_refreshKey);
-  }
+    String? access, refresh, role;
+    try {
+      access = await _storage.read(key: _accessKey);
+      refresh = await _storage.read(key: _refreshKey);
+      role = await _storage.read(key: _roleKey);
+    } catch (_) {
+      // Хранилище не расшифровать (например, после восстановления телефона).
+      await _forget();
+    }
 
-  Future<void> _saveTokens(String access, [String? refresh]) async {
+    // Перенос из SharedPreferences, где токены лежали в старой версии.
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final oldAccess = prefs.getString(_accessKey);
+      final oldRefresh = prefs.getString(_refreshKey);
+      if (access == null && oldAccess != null) {
+        access = oldAccess;
+        refresh = oldRefresh;
+        // access пишем последним: пока его нет, перенос повторится.
+        if (oldRefresh != null) await _storage.write(key: _refreshKey, value: oldRefresh);
+        await _storage.write(key: _accessKey, value: oldAccess);
+      }
+      await prefs.remove(_accessKey);
+      await prefs.remove(_refreshKey);
+    } catch (_) {
+      // Не перенеслось: старая копия остаётся до следующего запуска.
+    }
+
     _access = access;
-    if (refresh != null) _refresh = refresh;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_accessKey, access);
-    if (refresh != null) await prefs.setString(_refreshKey, refresh);
+    _refresh = refresh;
+    roleConfirmed = access != null && role == 'citizen';
+    loggedIn.value = access != null;
   }
 
-  Future<void> logout() async {
+  Future<void> _save(String key, String value) async {
+    try {
+      await _storage.write(key: key, value: value);
+    } catch (_) {
+      // Сессия поживёт в памяти до перезапуска.
+    }
+  }
+
+  Future<void> _forget() async {
+    for (final key in [_accessKey, _refreshKey, _roleKey]) {
+      try {
+        await _storage.delete(key: key);
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _endSession([String? reason]) async {
+    _session++;
     _access = null;
     _refresh = null;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_accessKey);
-    await prefs.remove(_refreshKey);
+    roleConfirmed = false;
+    notice = reason;
+    loggedIn.value = false;
+    await _forget();
+    try {
+      await (await SharedPreferences.getInstance()).remove(mapCacheKey);
+    } catch (_) {}
   }
 
+  // --- Транспорт ---
+
   Uri _uri(String path, [Map<String, String>? query]) =>
-      Uri.parse('$apiUrl/api/v1$path').replace(queryParameters: query);
+      Uri.parse('$_base/api/v1$path').replace(queryParameters: query);
+
+  Future<http.Response> _raw(
+    String method,
+    String path, {
+    Object? body,
+    Map<String, String>? query,
+    String? token,
+    Duration? limit,
+  }) async {
+    final request = http.Request(method, _uri(path, query))
+      ..headers['Content-Type'] = 'application/json'
+      ..headers['Accept'] = 'application/json';
+    if (token != null) request.headers['Authorization'] = 'Bearer $token';
+    if (body != null) request.body = jsonEncode(body);
+
+    try {
+      final response = await _client.send(request).then(http.Response.fromStream).timeout(limit ?? timeout);
+      if (_isGatewayError(response.statusCode)) _awakeAt = null;
+      return response;
+    } catch (_) {
+      _awakeAt = null;
+      throw ApiException(noConnectionMessage);
+    }
+  }
+
+  static bool _isGatewayError(int status) => status == 502 || status == 503 || status == 504;
+
+  /// Дождаться, пока сервер ответит. Один общий запрос на всех ожидающих.
+  Future<void> wake() {
+    final awakeAt = _awakeAt;
+    if (awakeAt != null && DateTime.now().difference(awakeAt) < serverIdleSleep) return Future.value();
+    return _waking ??= _wake().whenComplete(() {
+      _waking = null;
+    });
+  }
+
+  Future<void> _wake() async {
+    final slow = Timer(noticeDelay, () => waking.value = true);
+    final watch = Stopwatch()..start();
+    var failures = 0;
+    try {
+      while (true) {
+        try {
+          final response = await _client.get(_uri('/health/')).timeout(attemptTimeout);
+          if (!_isGatewayError(response.statusCode)) {
+            _awakeAt = DateTime.now();
+            return;
+          }
+          waking.value = true;
+        } on TimeoutException {
+          waking.value = true;
+        } catch (_) {
+          // Нет сети: долго не ждём.
+          if (++failures >= 3) throw ApiException(noConnectionMessage);
+        }
+        if (watch.elapsed >= deadline) throw ApiException(noConnectionMessage);
+        await Future<void>.delayed(retryDelay);
+      }
+    } finally {
+      slow.cancel();
+      waking.value = false;
+    }
+  }
 
   Future<dynamic> _send(
     String method,
     String path, {
     Object? body,
     Map<String, String>? query,
-    bool retried = false,
+    bool auth = true,
+    Duration? limit,
   }) async {
-    final request = http.Request(method, _uri(path, query))
-      ..headers['Content-Type'] = 'application/json'
-      ..headers['Accept'] = 'application/json';
-    if (_access != null) request.headers['Authorization'] = 'Bearer $_access';
-    if (body != null) request.body = jsonEncode(body);
+    final session = _session;
+    await wake();
+    // Пока ждали сервер, пользователь мог выйти: чужим именем не отправляем.
+    if (auth && session != _session) throw ApiException(sessionExpiredMessage, 401);
 
-    final http.Response response;
-    try {
-      response = await http.Response.fromStream(await _http.send(request).timeout(const Duration(seconds: 15)));
-    } catch (_) {
-      throw ApiException('Нет связи с сервером ($apiUrl)');
-    }
+    final used = auth ? _access : null;
+    var response = await _raw(method, path, body: body, query: query, token: used, limit: limit);
 
-    if (response.statusCode == 401 && !retried && await _refreshAccess()) {
-      return _send(method, path, body: body, query: query, retried: true);
+    if (response.statusCode == 401 && used != null) {
+      if (session == _session && _access == used) await _refreshAccess();
+      final fresh = _access;
+      if (session != _session || fresh == null) throw ApiException(sessionExpiredMessage, 401);
+      response = await _raw(method, path, body: body, query: query, token: fresh, limit: limit);
+      if (response.statusCode == 401) {
+        if (session == _session) await _endSession(sessionExpiredMessage);
+        throw ApiException(sessionExpiredMessage, 401);
+      }
     }
+    return _parse(response);
+  }
 
-    final text = utf8.decode(response.bodyBytes);
-    final data = text.isEmpty ? null : jsonDecode(text);
-    if (response.statusCode >= 400) {
-      throw ApiException(_errorText(data) ?? 'Ошибка ${response.statusCode}', response.statusCode);
+  /// Не-JSON (страница ошибки прокси, заглушка Wi-Fi) не должен ронять приложение.
+  dynamic _parse(http.Response response) {
+    dynamic data;
+    var readable = true;
+    final text = utf8.decode(response.bodyBytes, allowMalformed: true);
+    if (text.isNotEmpty) {
+      try {
+        data = jsonDecode(text);
+      } on FormatException {
+        readable = false;
+      }
     }
+    final status = response.statusCode;
+    if (status >= 400) throw ApiException(_errorText(data) ?? 'Ошибка сервера ($status)', status);
+    if (!readable) throw ApiException(badResponseMessage, status);
     return data;
   }
 
-  String? _errorText(dynamic data) {
+  static String? _errorText(dynamic data) {
     if (data is Map && data['detail'] != null) return data['detail'].toString();
     if (data is Map && data.isNotEmpty) {
       final first = data.values.first;
@@ -97,66 +265,125 @@ class Api {
     return null;
   }
 
-  Future<bool> _refreshAccess() async {
-    if (_refresh == null) return false;
+  static T _expect<T>(T Function() read) {
     try {
-      final response = await _http.post(
-        _uri('/auth/refresh/'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'refresh': _refresh}),
-      );
-      if (response.statusCode != 200) {
-        await logout();
-        return false;
-      }
-      final data = jsonDecode(response.body) as Map<String, dynamic>;
-      await _saveTokens(data['access'] as String);
-      return true;
+      return read();
     } catch (_) {
-      return false;
+      throw ApiException(badResponseMessage);
     }
+  }
+
+  /// Параллельные 401 ждут одно общее обновление.
+  Future<void> _refreshAccess() => _refreshing ??= _doRefresh().whenComplete(() {
+    _refreshing = null;
+  });
+
+  Future<void> _doRefresh() async {
+    final session = _session;
+    final refresh = _refresh;
+    if (refresh == null) return _endSession(sessionExpiredMessage);
+
+    final response = await _raw('POST', '/auth/refresh/', body: {'refresh': refresh});
+    if (session != _session) return;
+    // Отказ только по существу. Сбой сервера и обрыв связи не разлогинивают.
+    if (response.statusCode == 400 || response.statusCode == 401) return _endSession(sessionExpiredMessage);
+
+    final data = _parse(response);
+    final access = _expect(() => data['access'] as String);
+    _access = access;
+    final rotated = data['refresh'];
+    if (rotated is String) {
+      _refresh = rotated;
+      await _save(_refreshKey, rotated);
+    }
+    await _save(_accessKey, access);
   }
 
   // --- Авторизация ---
 
-  Future<AppUser> login(String phone, String code) async {
-    final data = await _send('POST', '/auth/login/', body: {'phone': phone, 'code': code}) as Map<String, dynamic>;
-    await _saveTokens(data['access'] as String, data['refresh'] as String);
-    return AppUser.fromJson(data['user'] as Map<String, dynamic>);
-  }
+  Future<AppUser> login(String phone, String password) async => _startSession(
+    await _send('POST', '/auth/login/', body: {'phone': normalizePhone(phone), 'code': password}, auth: false),
+  );
 
-  Future<AppUser> register(String phone, String password, String name) async {
-    final data = await _send(
+  Future<AppUser> register(String phone, String password, String name) async => _startSession(
+    await _send(
       'POST',
       '/auth/register/',
-      body: {'phone': phone, 'password': password, 'display_name': name},
-    ) as Map<String, dynamic>;
-    await _saveTokens(data['access'] as String, data['refresh'] as String);
-    return AppUser.fromJson(data['user'] as Map<String, dynamic>);
+      body: {'phone': normalizePhone(phone), 'password': password, 'display_name': name},
+      auth: false,
+    ),
+  );
+
+  Future<AppUser> _startSession(dynamic data) async {
+    final (user, access, refresh) = _expect(
+      () =>
+          (AppUser.fromJson(data['user'] as Map<String, dynamic>), data['access'] as String, data['refresh'] as String),
+    );
+    if (!user.isCitizen) {
+      unawaited(_revoke(refresh, access));
+      throw ApiException(citizenOnlyMessage, 403);
+    }
+    _session++;
+    _access = access;
+    _refresh = refresh;
+    roleConfirmed = true;
+    notice = null;
+    await _save(_refreshKey, refresh);
+    await _save(_accessKey, access);
+    await _save(_roleKey, user.role);
+    loggedIn.value = true;
+    return user;
   }
 
-  Future<AppUser> me() async => AppUser.fromJson(await _send('GET', '/auth/me/') as Map<String, dynamic>);
+  Future<AppUser> me() async {
+    final session = _session;
+    final data = await _send('GET', '/auth/me/');
+    final user = _expect(() => AppUser.fromJson(data as Map<String, dynamic>));
+    if (session != _session) throw ApiException(sessionExpiredMessage, 401);
+    if (!user.isCitizen) {
+      await logout(reason: citizenOnlyMessage);
+      throw ApiException(citizenOnlyMessage, 403);
+    }
+    roleConfirmed = true;
+    await _save(_roleKey, user.role);
+    return user;
+  }
+
+  /// Локально выходим сразу, серверу сообщаем вдогонку.
+  Future<void> logout({String? reason}) async {
+    final access = _access;
+    final refresh = _refresh;
+    await _endSession(reason);
+    if (refresh != null) unawaited(_revoke(refresh, access));
+  }
+
+  /// Отозвать refresh на сервере. Любая ошибка не важна.
+  Future<void> _revoke(String refresh, String? access) async {
+    try {
+      Future<http.Response> call(String? token) =>
+          _raw('POST', '/auth/logout/', body: {'refresh': refresh}, token: token, limit: attemptTimeout);
+      final response = await call(null);
+      if ((response.statusCode == 401 || response.statusCode == 403) && access != null) await call(access);
+    } catch (_) {}
+  }
 
   // --- Карта ---
 
-  Future<List<Incident>> incidentsNear(double lat, double lon, {int radiusM = nearbyRadiusM}) async {
-    final data = await _send(
-      'GET',
-      '/incidents/',
-      query: {'lat': '$lat', 'lon': '$lon', 'radius_m': '$radiusM'},
-    ) as Map<String, dynamic>;
-    return (data['features'] as List).map((f) => Incident.fromFeature(f as Map<String, dynamic>)).toList();
+  /// GeoJSON features внутри [bbox] = 'minLon,minLat,maxLon,maxLat'.
+  Future<List<dynamic>> incidentFeatures(String bbox) async {
+    final data = await _send('GET', '/incidents/', query: {'bbox': bbox});
+    return _expect(() => data['features'] as List<dynamic>);
   }
 
-  Future<List<AlertItem>> alertsAt(double lat, double lon) async {
-    final data = await _send('GET', '/alerts/', query: {'lat': '$lat', 'lon': '$lon'}) as List;
-    return data.map((a) => AlertItem.fromJson(a as Map<String, dynamic>)).toList();
+  Future<List<dynamic>> alertsAt(double lat, double lon) async {
+    final data = await _send('GET', '/alerts/', query: {'lat': '$lat', 'lon': '$lon'});
+    return _expect(() => data as List<dynamic>);
   }
 
   // --- Сообщения и SOS ---
 
   /// Сообщить о происшествии. [incidentId] — «я тоже вижу» существующее.
-  Future<Incident> report({
+  Future<void> report({
     required String category,
     required double lat,
     required double lon,
@@ -164,7 +391,7 @@ class Api {
     int accuracyM = 50,
     String? incidentId,
   }) async {
-    final data = await _send(
+    await _send(
       'POST',
       '/reports/',
       body: {
@@ -173,24 +400,33 @@ class Api {
         'lon': lon,
         'description': description,
         'accuracy_m': accuracyM,
-        if (incidentId != null) 'incident_id': incidentId,
+        'incident_id': ?incidentId,
       },
-    ) as Map<String, dynamic>;
-    return Incident.fromFeature(data);
+    );
   }
 
   /// SOS: скрытый сигнал ближайшим службам. Возвращает число служб, которым он ушёл.
-  Future<int> sos({required double lat, required double lon, bool silent = false}) async {
+  Future<int> sos({required double lat, required double lon, double? accuracyM}) async {
     final data = await _send(
       'POST',
       '/sos/',
       body: {
         'lat': lat,
         'lon': lon,
-        'silent': silent,
-        'device_info': {'app': 'jardam_mobile'},
+        'silent': false,
+        'device_info': {'accuracy_m': ?accuracyM?.round()},
       },
-    ) as Map<String, dynamic>;
-    return (data['dispatches'] as List).length;
+      limit: const Duration(seconds: 30),
+    );
+    return _expect(() => (data['dispatches'] as List).length);
+  }
+
+  /// Состояние своего последнего SOS за сутки.
+  Future<SosSignal?> mySos() async {
+    final data = await _send('GET', '/sos/mine/');
+    return _expect(() {
+      final signal = (data as Map<String, dynamic>)['signal'];
+      return signal == null ? null : SosSignal.fromJson(signal as Map<String, dynamic>);
+    });
   }
 }

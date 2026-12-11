@@ -110,3 +110,20 @@ class Report(models.Model):
 
     def __str__(self) -> str:
         return f"report {self.category} ({self.incident_id})"
+
+
+class ReportPhoto(models.Model):
+    """Фото к сообщению. Только для служб: на снимке бывают лица и номера машин."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    report = models.ForeignKey(Report, on_delete=models.CASCADE, related_name="photos")
+    image = models.BinaryField()  # очищенный JPEG, см. photos.prepare_photo
+    width = models.PositiveIntegerField()
+    height = models.PositiveIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("created_at",)
+
+    def __str__(self) -> str:
+        return f"photo {self.width}x{self.height} ({self.report_id})"

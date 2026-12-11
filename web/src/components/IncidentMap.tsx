@@ -5,6 +5,7 @@ import { Circle, CircleMarker, MapContainer, Polygon, Popup, TileLayer, useMap, 
 
 import type { IncidentFeature } from "../api/types";
 import { CATEGORY_COLORS, CITY_CENTER, timeAgo } from "../labels";
+import { MyLocation } from "./MyLocation";
 
 export interface AlertArea {
   id: string;
@@ -17,6 +18,7 @@ interface Props {
   selectedId?: string | null;
   draft?: { lat: number; lon: number } | null;
   showRadius?: boolean;
+  showMyLocation?: boolean;
   onSelect?: (id: string) => void;
   onMapClick?: (lat: number, lon: number) => void;
   onBoundsChange?: (bbox: string) => void;
@@ -50,7 +52,7 @@ function MapSync({ target }: { target?: [number, number] }) {
   return null;
 }
 
-export function IncidentMap({ incidents, alerts = [], selectedId, draft, showRadius, onSelect, onMapClick, onBoundsChange }: Props) {
+export function IncidentMap({ incidents, alerts = [], selectedId, draft, showRadius, showMyLocation, onSelect, onMapClick, onBoundsChange }: Props) {
   const picked = incidents.find((f) => f.id === selectedId)?.geometry.coordinates;
 
   return (
@@ -103,6 +105,8 @@ export function IncidentMap({ incidents, alerts = [], selectedId, draft, showRad
           </Fragment>
         );
       })}
+
+      {showMyLocation && <MyLocation />}
 
       {draft && (
         <CircleMarker

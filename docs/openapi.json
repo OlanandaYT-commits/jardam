@@ -184,6 +184,91 @@
                 }
             }
         },
+        "/api/v1/agency/incidents/{id}/photos/": {
+            "get": {
+                "operationId": "agency_incident_photos_list",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "v1"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/Photo"
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/agency/incidents/{id}/photos/{photo_id}/": {
+            "get": {
+                "operationId": "agency_incident_photo",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true
+                    },
+                    {
+                        "in": "path",
+                        "name": "photo_id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "v1"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "image/jpeg": {
+                                "schema": {
+                                    "type": "string",
+                                    "format": "binary"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/v1/agency/incidents/{id}/status/": {
             "post": {
                 "operationId": "v1_agency_incidents_status_create",
@@ -356,6 +441,47 @@
                                 "schema": {
                                     "type": "object",
                                     "additionalProperties": {}
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/auth/logout/": {
+            "post": {
+                "operationId": "v1_auth_logout_create",
+                "description": "Выход: refresh-токен перестаёт действовать.",
+                "tags": [
+                    "v1"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TokenBlacklist"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TokenBlacklist"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TokenBlacklist"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TokenBlacklist"
                                 }
                             }
                         },
@@ -657,6 +783,7 @@
         "/api/v1/incidents/create/": {
             "post": {
                 "operationId": "v1_incidents_create_create",
+                "description": "Прямое создание инцидента, минуя склейку, — только службам. Жители шлют /reports/.",
                 "tags": [
                     "v1"
                 ],
@@ -1218,7 +1345,8 @@
                         "maxLength": 200
                     },
                     "description": {
-                        "type": "string"
+                        "type": "string",
+                        "maxLength": 2000
                     },
                     "lat": {
                         "type": "number",
@@ -1267,6 +1395,37 @@
                     "phone"
                 ]
             },
+            "Photo": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "readOnly": true
+                    },
+                    "width": {
+                        "type": "integer",
+                        "maximum": 2147483647,
+                        "minimum": 0
+                    },
+                    "height": {
+                        "type": "integer",
+                        "maximum": 2147483647,
+                        "minimum": 0
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "created_at",
+                    "height",
+                    "id",
+                    "width"
+                ]
+            },
             "Register": {
                 "type": "object",
                 "description": "Регистрация только для жителей. Аккаунты служб заводит администратор в /admin/.",
@@ -1298,7 +1457,8 @@
                         "$ref": "#/components/schemas/CategoryEnum"
                     },
                     "description": {
-                        "type": "string"
+                        "type": "string",
+                        "maxLength": 2000
                     },
                     "lat": {
                         "type": "number",
@@ -1323,6 +1483,12 @@
                         "format": "uuid",
                         "nullable": true,
                         "description": "«Я тоже вижу»: подтвердить существующий инцидент вместо поиска по месту"
+                    },
+                    "photo": {
+                        "type": "string",
+                        "format": "binary",
+                        "writeOnly": true,
+                        "description": "Фото (JPEG, PNG, WebP до 10 МБ), только в multipart/form-data. Видят только службы"
                     }
                 },
                 "required": [
@@ -1499,12 +1665,15 @@
                     "categories": {
                         "type": "array",
                         "items": {
-                            "type": "string"
-                        }
+                            "type": "string",
+                            "maxLength": 32
+                        },
+                        "maxItems": 20
                     },
                     "quiet_hours": {
                         "type": "string",
-                        "default": ""
+                        "default": "",
+                        "maxLength": 32
                     }
                 },
                 "required": [
@@ -1512,16 +1681,28 @@
                     "lon"
                 ]
             },
-            "TokenRefresh": {
+            "TokenBlacklist": {
                 "type": "object",
                 "properties": {
-                    "access": {
-                        "type": "string",
-                        "readOnly": true
-                    },
                     "refresh": {
                         "type": "string",
                         "writeOnly": true
+                    }
+                },
+                "required": [
+                    "refresh"
+                ]
+            },
+            "TokenRefresh": {
+                "type": "object",
+                "properties": {
+                    "refresh": {
+                        "type": "string",
+                        "writeOnly": true
+                    },
+                    "access": {
+                        "type": "string",
+                        "readOnly": true
                     }
                 },
                 "required": [

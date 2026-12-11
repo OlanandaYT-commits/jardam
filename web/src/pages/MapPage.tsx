@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { api } from "../api/client";
 import type { components } from "../api/schema";
@@ -109,6 +109,7 @@ export function MapPage({ onLogin }: { onLogin: () => void }) {
           selectedId={selectedId}
           draft={draft}
           showRadius
+          showMyLocation
           onSelect={setSelectedId}
           onBoundsChange={setBbox}
           onMapClick={(lat, lon) => {
@@ -193,15 +194,41 @@ function ReportForm({
 }) {
   const [category, setCategory] = useState("fire");
   const [description, setDescription] = useState("");
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!photo) return setPreview(null);
+    const url = URL.createObjectURL(photo);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photo]);
 
   const submit = async () => {
     setBusy(true);
-    const { response } = await api.POST("/api/v1/reports/", {
-      body: { category: category as components["schemas"]["CategoryEnum"], description, lat: point.lat, lon: point.lon, accuracy_m: 50 },
-    });
+    setError(null);
+    const fields = { category: category as components["schemas"]["CategoryEnum"], description, lat: point.lat, lon: point.lon, accuracy_m: 50 };
+    // С фото запрос уходит как multipart/form-data, без него — обычный JSON
+    const form = new FormData();
+    if (photo) {
+      for (const [key, value] of Object.entries(fields)) form.set(key, String(value));
+      form.set("photo", photo);
+    }
+    try {
+      const result = await api.POST("/api/v1/reports/", {
+        body: fields,
+        ...(photo && { bodySerializer: () => form }),
+      });
+      if (result.response.ok) return onDone("Спасибо! Сообщение передано службам.");
+      // Форму не закрываем: текст и фото не должны пропасть
+      const problem = (result.error as { photo?: string[] } | undefined)?.photo?.[0];
+      setError(problem ?? "Не удалось отправить сообщение");
+    } catch {
+      setError("Не удалось отправить сообщение. Проверьте связь");
+    }
     setBusy(false);
-    onDone(response.ok ? "Спасибо! Сообщение передано службам." : "Не удалось отправить сообщение");
   };
 
   return (
@@ -224,6 +251,24 @@ function ReportForm({
         Подробности
         <textarea value={description} onChange={(e) => setDescription(e.target.value)} />
       </label>
+      <label>
+        Фото (по желанию)
+        <input
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          onChange={(e) => {
+            setError(null);
+            setPhoto(e.target.files?.[0] ?? null);
+          }}
+        />
+      </label>
+      {preview && <img className="photo-preview" src={preview} alt="Выбранное фото" />}
+      {photo && <p className="hint">Фото увидят только службы.</p>}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
       <div className="row">
         <button className="primary" disabled={busy} onClick={submit}>
           Отправить

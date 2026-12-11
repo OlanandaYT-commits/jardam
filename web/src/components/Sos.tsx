@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { api } from "../api/client";
 import type { components } from "../api/schema";
+import { bestPosition } from "../geolocation";
 import { usePolling } from "../usePolling";
 
 type Signal = components["schemas"]["SOSStatus"];
@@ -18,7 +19,8 @@ export function useSos(userId: number | string | null) {
   const [step, setStep] = useState<"locating" | "sending" | null>(null);
   const [problem, setProblem] = useState<SosProblem | null>(null);
   const [dismissed, setDismissed] = useState(() => localStorage.getItem(DISMISSED));
-  const attempt = useRef(0); // ответ геолокации после отмены не должен ничего отправить
+  const stopLocating = useRef<() => void>(undefined); // после отмены геолокация не должна ничего отправить
+  useEffect(() => () => stopLocating.current?.(), []);
 
   const refresh = async () => {
     if (!userId) return setSignal(null);
@@ -32,7 +34,7 @@ export function useSos(userId: number | string | null) {
   usePolling(() => void refresh(), 5_000, [userId]);
 
   const send = async (lat: number, lon: number, accuracy?: number) => {
-    attempt.current += 1;
+    stopLocating.current?.();
     setProblem(null);
     setStep("sending");
     try {
@@ -55,24 +57,20 @@ export function useSos(userId: number | string | null) {
   const start = () => {
     if (!userId) return setProblem("login");
     if (!navigator.geolocation) return setProblem("location");
-    const current = ++attempt.current;
+    stopLocating.current?.();
     setProblem(null);
     setStep("locating");
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        if (current === attempt.current) void send(coords.latitude, coords.longitude, coords.accuracy);
-      },
+    stopLocating.current = bestPosition(
+      (coords) => void send(coords.latitude, coords.longitude, coords.accuracy),
       () => {
-        if (current !== attempt.current) return;
         setStep(null);
         setProblem("location");
       },
-      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 30_000 },
     );
   };
 
   const cancel = () => {
-    attempt.current += 1;
+    stopLocating.current?.();
     setStep(null);
     setProblem(null);
   };

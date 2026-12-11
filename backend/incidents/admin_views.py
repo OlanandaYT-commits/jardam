@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from audit.models import AuditLog
-from audit.views import IsAdminRole
+from accounts.permissions import IsAdminRole
 from incidents.models import Incident
 from incidents.serializers import feature_for
 

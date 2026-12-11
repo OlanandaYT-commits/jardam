@@ -1,29 +1,20 @@
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import status as http_status
-from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from accounts.permissions import IsAgencyOrAdmin
 from audit.models import AuditLog
-from incidents.models import Incident
+from incidents.models import Incident, ReportPhoto
 from incidents.serializers import feature_for
 from incidents.views import role_of
 
 from .models import Dispatch
-from .serializers import DispatchSerializer
-
-
-class IsAgencyOrAdmin(BasePermission):
-    def has_permission(self, request, view):
-        user = request.user
-        return bool(
-            user
-            and user.is_authenticated
-            and (user.is_superuser or user.role in {"agency", "admin"})
-        )
+from .serializers import DispatchSerializer, PhotoSerializer
 
 
 def agency_queryset(user):
@@ -137,6 +128,35 @@ class AgencyStatusView(APIView):
             meta={"status": new_status},
         )
         return Response(feature_for(incident, role_of(request.user)))
+
+
+def incident_photos(user, pk):
+    """Фото инцидента из очереди этой службы; чужой инцидент — 404."""
+    incident = get_object_or_404(agency_queryset(user), pk=pk)
+    return ReportPhoto.objects.filter(report__incident=incident)
+
+
+class AgencyPhotoListView(APIView):
+    permission_classes = [IsAgencyOrAdmin]
+
+    @extend_schema(operation_id="agency_incident_photos_list", responses=PhotoSerializer(many=True))
+    def get(self, request, pk):
+        photos = incident_photos(request.user, pk).defer("image")
+        return Response(PhotoSerializer(photos, many=True).data)
+
+
+class AgencyPhotoView(APIView):
+    permission_classes = [IsAgencyOrAdmin]
+
+    @extend_schema(
+        operation_id="agency_incident_photo",
+        responses={(200, "image/jpeg"): OpenApiTypes.BINARY},
+    )
+    def get(self, request, pk, photo_id):
+        photo = get_object_or_404(incident_photos(request.user, pk), pk=photo_id)
+        response = HttpResponse(bytes(photo.image), content_type="image/jpeg")
+        response["Cache-Control"] = "private, no-store"
+        return response
 
 
 class AgencyStatsView(APIView):
