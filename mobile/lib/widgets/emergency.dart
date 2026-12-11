@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../i18n.dart';
+import 'motion.dart';
 
 /// Как EMERGENCY_NUMBERS в web/src/labels.ts.
 const emergencyNumbers = [('101', 'пожарные'), ('102', 'милиция'), ('103', 'скорая'), ('112', 'спасатели')];
@@ -22,10 +23,12 @@ class Call112Button extends StatelessWidget {
   const Call112Button({super.key});
 
   @override
-  Widget build(BuildContext context) => FilledButton.icon(
-    onPressed: () => callNumber(context, '112'),
-    icon: const Icon(Icons.call),
-    label: Text(tr('Позвонить 112')),
+  Widget build(BuildContext context) => PressScale(
+    child: FilledButton.icon(
+      onPressed: () => callNumber(context, '112'),
+      icon: const Icon(Icons.call),
+      label: Text(tr('Позвонить 112')),
+    ),
   );
 }
 
@@ -38,7 +41,9 @@ class EmergencyNumbers extends StatelessWidget {
     runSpacing: 4,
     children: [
       for (final (number, label) in emergencyNumbers)
-        OutlinedButton(onPressed: () => callNumber(context, number), child: Text('$number ${tr(label)}')),
+        PressScale(
+          child: OutlinedButton(onPressed: () => callNumber(context, number), child: Text('$number ${tr(label)}')),
+        ),
     ],
   );
 }

@@ -116,8 +116,14 @@ class _AuthGateState extends State<AuthGate> {
     }
   }
 
+  /// Вход, проверка и карта сменяют друг друга плавно.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 350),
+    child: _screen(context),
+  );
+
+  Widget _screen(BuildContext context) {
     final api = widget.api;
     if (!api.loggedIn.value) return LoginScreen(api: api);
     if (api.roleConfirmed) return MapScreen(api: api);

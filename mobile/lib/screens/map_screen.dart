@@ -14,6 +14,7 @@ import '../models.dart';
 import '../sos.dart';
 import '../widgets/alert_banners.dart';
 import '../widgets/emergency.dart';
+import '../widgets/motion.dart';
 import '../widgets/sos_button.dart';
 import '../widgets/sos_card.dart';
 import 'map_buttons.dart';
@@ -30,8 +31,9 @@ class MapScreen extends StatefulWidget {
   State<MapScreen> createState() => _MapScreenState();
 }
 
-class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
+class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   final _map = MapController();
+  late final MapFlight _flight;
   late final MapFeed _feed = MapFeed(fetchIncidents: widget.api.incidentFeatures, fetchAlerts: widget.api.alertsAt);
   late final SosController _sos = SosController(
     sendSignal: (fix) => widget.api.sos(lat: fix.lat, lon: fix.lon, accuracyM: fix.accuracyM),
@@ -49,6 +51,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    _flight = MapFlight(_map, this);
     WidgetsBinding.instance.addObserver(this);
     unawaited(_feed.restore());
     unawaited(_sos.init());
@@ -72,6 +75,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _feed.dispose();
     _sos.dispose();
+    _flight.dispose();
     _map.dispose();
     super.dispose();
   }
@@ -81,7 +85,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     if (!mounted || fix == null) return;
     setState(() => _me = LatLng(fix.lat, fix.lon));
     if (_mapReady) {
-      _map.move(_me!, 14);
+      _flight.to(center: _me, zoom: 14, animate: !MediaQuery.disableAnimationsOf(context));
       _viewChanged();
     }
   }
@@ -102,6 +106,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
     final sent = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
+      sheetAnimationStyle: sheetMotion,
       builder: (_) => ReportSheet(api: widget.api, point: _me ?? _map.camera.center, usesGps: _me != null),
     );
     if (sent == true && mounted) {
@@ -113,6 +118,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
   void _openIncident(Incident incident) {
     showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: sheetMotion,
       builder: (sheet) => IncidentSheet(
         incident: incident,
         onConfirm: () async {
@@ -241,11 +247,15 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                 point: i.point,
                 width: 36,
                 height: 36,
-                child: GestureDetector(
-                  onTap: () => _picking ? setState(() => _picked = i.point) : _openIncident(i),
-                  child: CircleAvatar(
-                    backgroundColor: categoryOf(i.category).color,
-                    child: Icon(categoryOf(i.category).icon, color: Colors.white, size: 20),
+                child: PopIn(
+                  child: PressScale(
+                    child: GestureDetector(
+                      onTap: () => _picking ? setState(() => _picked = i.point) : _openIncident(i),
+                      child: CircleAvatar(
+                        backgroundColor: categoryOf(i.category).color,
+                        child: Icon(categoryOf(i.category).icon, color: Colors.white, size: 20),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -268,7 +278,10 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                 width: 44,
                 height: 44,
                 alignment: Alignment.topCenter,
-                child: const Icon(Icons.location_on, color: Color(0xFFD6122A), size: 44),
+                child: PopIn(
+                  key: ValueKey(_picked),
+                  child: const Icon(Icons.location_on, color: Color(0xFFD6122A), size: 44),
+                ),
               ),
           ],
         ),
@@ -305,7 +318,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (_picking)
-          _buildPicker(context)
+          AppearIn(child: _buildPicker(context))
         else ...[
           ConstrainedBox(
             constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.5),
@@ -322,10 +335,12 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
                     _sos.isActive || _sos.step != null ? const SizedBox.shrink() : SosButton(onFire: _sos.start),
               ),
               const Spacer(),
-              FloatingActionButton.extended(
-                onPressed: _openReport,
-                icon: const Icon(Icons.add_alert),
-                label: Text(tr('Сообщить')),
+              PressScale(
+                child: FloatingActionButton.extended(
+                  onPressed: _openReport,
+                  icon: const Icon(Icons.add_alert),
+                  label: Text(tr('Сообщить')),
+                ),
               ),
             ],
           ),
