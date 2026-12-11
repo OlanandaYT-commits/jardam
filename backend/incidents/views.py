@@ -168,9 +168,6 @@ class IncidentFeatureCollectionView(APIView):
         if status_filter:
             qs = qs.filter(status__in=[s.strip() for s in status_filter.split(",")])
 
-        if role == "citizen":
-            qs = qs.exclude(status=Incident.Status.FALSE_ALARM)
-
         try:
             limit = max(1, min(int(request.query_params.get("limit", 300)), 1000))
         except ValueError:
@@ -194,10 +191,7 @@ class IncidentDetailView(APIView):
     @extend_schema(operation_id="incidents_detail", responses={200: OpenApiTypes.OBJECT})
     def get(self, request, pk):
         role = role_of(request.user)
-        qs = Incident.objects.visible_to(role)
-        if role == "citizen":
-            qs = qs.exclude(status=Incident.Status.FALSE_ALARM)
-        incident = get_object_or_404(qs, pk=pk)
+        incident = get_object_or_404(Incident.objects.visible_to(role), pk=pk)
         return Response(feature_for(incident, role))
 
 

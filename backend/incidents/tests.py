@@ -293,10 +293,22 @@ class ReportSecurityTests(TestCase):
         response = self.client.post("/api/v1/incidents/create/", body, format="json")
         self.assertEqual(response.status_code, 201)
 
-    def test_false_alarm_is_hidden_from_citizen(self):
-        incident = self.incident(status=Incident.Status.FALSE_ALARM)
-        response = self.client.get(f"/api/v1/incidents/{incident.id}/")
-        self.assertEqual(response.status_code, 404)
+    def test_closed_incidents_are_hidden_from_citizen_only(self):
+        closed = [
+            self.incident(status=status)
+            for status in (Incident.Status.RESOLVED, Incident.Status.FALSE_ALARM)
+        ]
+        for params in ({}, {"status": "resolved,false_alarm"}):
+            response = self.client.get("/api/v1/incidents/", params)
+            self.assertEqual(response.data["features"], [], params)
+        for incident in closed:
+            response = self.client.get(f"/api/v1/incidents/{incident.id}/")
+            self.assertEqual(response.status_code, 404)
+
+        police = User.objects.create_user(username="s5", password="x", role=User.Role.AGENCY)
+        self.client.force_authenticate(police)
+        response = self.client.get("/api/v1/incidents/")
+        self.assertEqual({f["id"] for f in response.data["features"]}, {str(i.id) for i in closed})
 
     def test_bad_query_params_do_not_crash(self):
         self.incident()
