@@ -79,14 +79,19 @@ class AlertItem {
   final String id;
   final String headline;
   final String description;
-  final List<LatLng>? area;
+  /// Внешние границы зоны: по кольцу на каждую часть (часть районов состоит из двух кусков).
+  final List<List<LatLng>>? area;
 
   factory AlertItem.fromJson(Map<String, dynamic> json) {
-    List<LatLng>? area;
+    List<List<LatLng>>? area;
     final geo = json['area'];
     if (geo is Map<String, dynamic>) {
-      final ring = (geo['coordinates'] as List).first as List;
-      area = ring.map((c) => LatLng((c[1] as num).toDouble(), (c[0] as num).toDouble())).toList();
+      final coordinates = geo['coordinates'] as List;
+      final polygons = geo['type'] == 'MultiPolygon' ? coordinates : [coordinates];
+      area = [
+        for (final polygon in polygons)
+          [for (final c in (polygon as List).first as List) LatLng((c[1] as num).toDouble(), (c[0] as num).toDouble())],
+      ];
     }
     return AlertItem(
       id: json['id'] as String,

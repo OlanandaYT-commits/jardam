@@ -35,7 +35,7 @@ void main() {
   test('AlertItem: зона из GeoJSON Polygon или null', () {
     final withArea = AlertItem.fromJson({
       'id': '1',
-      'headline': 'Шторм',
+      'headline': 'Мороз',
       'description': '',
       'area': {
         'type': 'Polygon',
@@ -49,11 +49,32 @@ void main() {
         ],
       },
     });
-    expect(withArea.area!.first.latitude, 42.8);
-    expect(withArea.area!.first.longitude, 74.5);
+    expect(withArea.area!.single.first.latitude, 42.8);
+    expect(withArea.area!.single.first.longitude, 74.5);
 
     final cityWide = AlertItem.fromJson({'id': '2', 'headline': 'Всем', 'area': null});
     expect(cityWide.area, isNull);
+  });
+
+  test('AlertItem: у района из двух частей (MultiPolygon) две зоны', () {
+    List<List<List<double>>> part(double lon) => [
+      [
+        [lon, 42.8],
+        [lon + 0.1, 42.8],
+        [lon + 0.1, 42.9],
+        [lon, 42.8],
+      ],
+    ];
+    final alert = AlertItem.fromJson({
+      'id': '3',
+      'headline': 'Подземные толчки',
+      'area': {
+        'type': 'MultiPolygon',
+        'coordinates': [part(74.5), part(74.7)],
+      },
+    });
+    expect(alert.area!.length, 2);
+    expect(alert.area![1].first.longitude, 74.7);
   });
 
   test('Круг не меньше 50 м, испорченная запись не прячет остальные', () {
