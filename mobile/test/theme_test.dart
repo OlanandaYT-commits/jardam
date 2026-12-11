@@ -40,6 +40,10 @@ void main() {
     expect(themeData(AppTheme.light).colorScheme.primary, const Color(0xFFC2410C));
     expect(themeData(AppTheme.dark).colorScheme.primary, const Color(0xFFF97316));
     expect(themeData(AppTheme.dark).brightness, Brightness.dark);
+    // Предупреждение янтарное во всех темах.
+    for (final t in AppTheme.values) {
+      expect(themeData(t).colorScheme.tertiaryContainer, const Color(0xFFFFC02E));
+    }
   });
 
   testWidgets('Выбор темы меняет экран сразу и не стирает введённое', (tester) async {

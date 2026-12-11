@@ -108,6 +108,9 @@ ThemeData themeData(AppTheme theme) {
     surfaceContainerHigh: p.hover,
     surfaceContainerHighest: p.hover,
     outlineVariant: p.line,
+    // Предупреждения: янтарный баннер, как в вебе.
+    tertiaryContainer: const Color(0xFFFFC02E),
+    onTertiaryContainer: const Color(0xFF10243E),
   );
   return ThemeData(
     useMaterial3: true,
