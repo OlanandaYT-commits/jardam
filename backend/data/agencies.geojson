@@ -1,0 +1,356 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Пожарно-спасательная часть № 2 МЧС КР (Свердловский район)",
+        "type": "fire",
+        "phone": "101",
+        "jurisdiction_radius_m": 6000
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [74.620353, 42.936454]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Пожарно-спасательная часть № 3 МЧС КР (Свердловский район)",
+        "type": "fire",
+        "phone": "101",
+        "jurisdiction_radius_m": 5000
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [74.624506, 42.878843]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Пожарно-спасательная часть № 4 МЧС КР (Первомайский район)",
+        "type": "fire",
+        "phone": "101",
+        "jurisdiction_radius_m": 5000
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [74.641532, 42.864416]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Пожарно-спасательная часть № 5 МЧС КР (Октябрьский район)",
+        "type": "fire",
+        "phone": "101",
+        "jurisdiction_radius_m": 5000
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [74.613614, 42.859891]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Пожарно-спасательная часть № 6 МЧС КР (Ленинский район)",
+        "type": "fire",
+        "phone": "101",
+        "jurisdiction_radius_m": 6000
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [74.523164, 42.881116]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Пожарно-спасательная часть № 28 МЧС КР (Чон-Арык)",
+        "type": "fire",
+        "phone": "101",
+        "jurisdiction_radius_m": 7000
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [74.579853, 42.80331]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Специализированная пожарно-спасательная часть № 8 МЧС КР",
+        "type": "fire",
+        "phone": "101",
+        "jurisdiction_radius_m": 6000
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [74.567924, 42.871138]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "ГУВД г. Бишкек",
+        "type": "police",
+        "phone": "102",
+        "jurisdiction_radius_m": 15000
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [74.618116, 42.87138]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "УВД Ленинского района г. Бишкек",
+        "type": "police",
+        "phone": "102",
+        "jurisdiction_radius_m": 6500
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [74.579876, 42.870927]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "УВД Октябрьского района г. Бишкек",
+        "type": "police",
+        "phone": "102",
+        "jurisdiction_radius_m": 6500
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [74.610552, 42.849633]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "УВД Первомайского района г. Бишкек",
+        "type": "police",
+        "phone": "102",
+        "jurisdiction_radius_m": 6000
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [74.597952, 42.849589]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "УВД Свердловского района г. Бишкек",
+        "type": "police",
+        "phone": "102",
+        "jurisdiction_radius_m": 6500
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [74.616697, 42.875361]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Центр экстренной медицины г. Бишкек (Центральная станция)",
+        "type": "ambulance",
+        "phone": "103",
+        "jurisdiction_radius_m": 10000
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [74.592589, 42.877595]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Подстанция скорой помощи № 1 ЦЭМ (Север)",
+        "type": "ambulance",
+        "phone": "103",
+        "jurisdiction_radius_m": 5500
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [74.601405, 42.897489]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Подстанция скорой помощи № 2 ЦЭМ (Джал)",
+        "type": "ambulance",
+        "phone": "103",
+        "jurisdiction_radius_m": 6000
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [74.580142, 42.845648]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Подстанция скорой помощи № 3 ЦЭМ (Восток)",
+        "type": "ambulance",
+        "phone": "103",
+        "jurisdiction_radius_m": 6000
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [74.685635, 42.884308]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Подстанция скорой помощи № 4 ЦЭМ (Запад)",
+        "type": "ambulance",
+        "phone": "103",
+        "jurisdiction_radius_m": 6000
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [74.575529, 42.871522]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Подстанция скорой помощи № 5 ЦЭМ (Ак-Орго)",
+        "type": "ambulance",
+        "phone": "103",
+        "jurisdiction_radius_m": 6000
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [74.518794, 42.841969]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Управление МЧС КР по г. Бишкек (Служба спасения)",
+        "type": "rescue",
+        "phone": "112",
+        "jurisdiction_radius_m": 15000
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [74.624506, 42.878843]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Центральный аппарат МЧС КР (ЦУКС 112)",
+        "type": "rescue",
+        "phone": "112",
+        "jurisdiction_radius_m": 15000
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [74.589419, 42.883205]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Служба спасения МЧС КР (Западный сектор)",
+        "type": "rescue",
+        "phone": "112",
+        "jurisdiction_radius_m": 8000
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [74.523164, 42.881116]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Служба спасения МЧС КР (Южный сектор)",
+        "type": "rescue",
+        "phone": "112",
+        "jurisdiction_radius_m": 8000
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [74.579853, 42.80331]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "ПЭУ «Бишкекводоканал» (Диспетчерская)",
+        "type": "utility",
+        "phone": "1533",
+        "jurisdiction_radius_m": 15000
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [74.604104, 42.831366]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "ОАО «Бишкектеплосеть» (Диспетчерская)",
+        "type": "utility",
+        "phone": "1980",
+        "jurisdiction_radius_m": 15000
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [74.6143, 42.8617]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Филиал «Бишкекгаз» (Аварийная служба)",
+        "type": "utility",
+        "phone": "104",
+        "jurisdiction_radius_m": 15000
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [74.625485, 42.856066]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Бишкекское предприятие электрических сетей",
+        "type": "utility",
+        "phone": "105",
+        "jurisdiction_radius_m": 15000
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [74.641532, 42.864416]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "МП «Тазалык» (Диспетчерская)",
+        "type": "utility",
+        "phone": "112",
+        "jurisdiction_radius_m": 12000
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [74.564593, 42.892237]
+      }
+    }
+  ]
+}
