@@ -101,6 +101,9 @@ a.button.primary { background: var(--signal); border-color: var(--signal); color
 .sheet label, .login label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .row.between { justify-content: space-between; }
+.photo-preview { flex-shrink: 0; width: 100%; max-height: 160px; object-fit: contain; border-radius: 8px; background: #eef1f5; }
+.photos { display: flex; flex-shrink: 0; gap: 8px; overflow-x: auto; }
+.photos img { display: block; height: 120px; border-radius: 8px; }
 button.toast { border: 0; background: var(--ink); color: #fff; }
 
 .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 0; }
