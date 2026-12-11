@@ -23,8 +23,8 @@ def agency_queryset(user):
         return qs
     if user.agency_id:
         return qs.filter(dispatches__agency_id=user.agency_id).distinct()
-    # Ведомство без привязки видит только agency_only/restricted (демо)
-    return qs.exclude(visibility=Incident.Visibility.PUBLIC)
+    # Аккаунт без привязки к службе настроен не до конца: ничего не отдаём
+    return qs.none()
 
 
 class AgencyIncidentListView(APIView):
