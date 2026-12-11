@@ -48,6 +48,8 @@ class AlertBanners extends StatelessWidget {
             color: scheme.tertiaryContainer,
             child: ListTile(
               dense: true,
+              iconColor: scheme.onTertiaryContainer,
+              textColor: scheme.onTertiaryContainer,
               leading: const Icon(Icons.warning_amber),
               title: Text(a.headline, maxLines: 2, overflow: TextOverflow.ellipsis),
               onTap: () => _open(context, [a]),

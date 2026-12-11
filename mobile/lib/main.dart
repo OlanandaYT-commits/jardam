@@ -8,10 +8,12 @@ import 'screens/login_screen.dart';
 import 'screens/map_screen.dart';
 import 'widgets/emergency.dart';
 import 'i18n.dart';
+import 'theme.dart';
 
 Future<void> main() async {
   final binding = WidgetsFlutterBinding.ensureInitialized();
   await loadLang(binding.platformDispatcher.locale.languageCode);
+  await loadTheme();
   final api = Api();
   await api.loadTokens();
   // Будим сервер сразу, пока человек смотрит на экран.
@@ -29,22 +31,21 @@ class JardamApp extends StatefulWidget {
 }
 
 class _JardamAppState extends State<JardamApp> {
-  static ThemeData _theme(Brightness brightness) => ThemeData(
-    colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFC2255C), brightness: brightness),
-    useMaterial3: true,
-  );
-
   @override
   void initState() {
     super.initState();
     lang.addListener(_onLanguageChange);
+    appTheme.addListener(_onThemeChange);
   }
 
   @override
   void dispose() {
     lang.removeListener(_onLanguageChange);
+    appTheme.removeListener(_onThemeChange);
     super.dispose();
   }
+
+  void _onThemeChange() => setState(() {});
 
   /// Перерисовать всё, включая const-виджеты, не теряя состояние (карта, SOS, формы).
   void _onLanguageChange() {
@@ -65,8 +66,7 @@ class _JardamAppState extends State<JardamApp> {
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       title: 'Jardam',
       debugShowCheckedModeBanner: false,
-      theme: _theme(Brightness.light),
-      darkTheme: _theme(Brightness.dark),
+      theme: themeData(appTheme.value),
       home: AuthGate(api: widget.api),
     );
   }
@@ -126,7 +126,7 @@ class _AuthGateState extends State<AuthGate> {
         child: ListView(
           padding: const EdgeInsets.all(24),
           children: [
-            const Align(alignment: Alignment.centerRight, child: LanguageButton()),
+            const Row(mainAxisAlignment: MainAxisAlignment.end, children: [ThemeButton(), LanguageButton()]),
             const SizedBox(height: 8),
             if (_checkError == null) ...[
               const Center(child: CircularProgressIndicator()),
