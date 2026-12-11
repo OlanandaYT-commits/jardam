@@ -4,7 +4,10 @@
 со SLA: сигнал в очередь оператора нужной службы, подтверждает человек.
 """
 
+from datetime import timedelta
+
 from django.contrib.gis.db.models.functions import Distance
+from django.utils import timezone
 
 from incidents.models import Incident
 
@@ -12,6 +15,27 @@ from .models import Agency, Dispatch
 
 C = Incident.Category
 T = Agency.Type
+
+# Норматив реакции по категории, минуты. Один общий SLA в 60 секунд делал
+# просроченным любой сигнал через минуту — и в жизни, и на показе.
+SLA_MINUTES: dict[str, int] = {
+    C.SOS: 5,
+    C.FIRE: 5,
+    C.CRIME_VIOLENT: 5,
+    C.MEDICAL: 10,
+    C.ACCIDENT: 10,
+    C.CRIME_PROPERTY: 30,
+    C.FLOOD: 30,
+    C.OTHER: 30,
+    C.STORM: 60,
+}
+DEFAULT_SLA_MINUTES = 15
+
+
+def sla_deadline_for(category: str):
+    """Дедлайн реакции для сигнала этой категории."""
+    return timezone.now() + timedelta(minutes=SLA_MINUTES.get(category, DEFAULT_SLA_MINUTES))
+
 
 # Какие службы получают сигнал по категории
 CATEGORY_AGENCIES: dict[str, list[str]] = {
@@ -50,7 +74,9 @@ def ensure_dispatches(incident: Incident) -> list[Dispatch]:
         if agency is None:
             continue
         dispatch, was_created = Dispatch.objects.get_or_create(
-            incident=incident, agency=agency
+            incident=incident,
+            agency=agency,
+            defaults={"sla_deadline": sla_deadline_for(incident.category)},
         )
         if was_created:
             created.append(dispatch)
