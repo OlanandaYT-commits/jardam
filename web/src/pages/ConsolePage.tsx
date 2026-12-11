@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 
+import { alertRings } from "../alertArea";
 import { api } from "../api/client";
 import type { components } from "../api/schema";
 import type { AgencyStats, FeatureCollection, IncidentFeature } from "../api/types";
 import { useAuth } from "../auth";
+import { type AgencyAlert, AlertForm, AlertList } from "../components/Alerts";
 import { IncidentMap } from "../components/IncidentMap";
 import { SidebarDrawer } from "../components/SidebarDrawer";
 import { t } from "../i18n";
@@ -26,13 +28,18 @@ export function ConsolePage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showClosed, setShowClosed] = useState(false);
   const [now, setNow] = useState(Date.now());
+  const [tab, setTab] = useState<"signals" | "alerts">("signals");
+  const [alerts, setAlerts] = useState<AgencyAlert[] | null>(null);
+  const [composing, setComposing] = useState(false);
 
   const load = async () => {
-    const [inc, disp, st] = await Promise.all([
+    const [inc, disp, st, al] = await Promise.all([
       api.GET("/api/v1/agency/incidents/", { params: { query: showClosed ? {} : { status: ACTIVE_STATUSES } } as never }),
       api.GET("/api/v1/agency/dispatches/"),
       api.GET("/api/v1/agency/stats/"),
+      api.GET("/api/v1/agency/alerts/"),
     ]);
+    if (al.data) setAlerts(al.data);
     if (inc.data) {
       setIncidents((inc.data as unknown as FeatureCollection).features);
       setLoaded(true);
@@ -81,7 +88,20 @@ export function ConsolePage() {
           </dl>
         )}
 
-        <section>
+        <div className="tabs" role="group">
+          <button aria-pressed={tab === "signals"} onClick={() => setTab("signals")}>
+            {t("Сигналы")}
+          </button>
+          <button aria-pressed={tab === "alerts"} onClick={() => setTab("alerts")}>
+            {t("Объявления")}
+          </button>
+        </div>
+
+        {tab === "alerts" && (
+          <AlertList alerts={alerts ?? []} loaded={alerts !== null} onChanged={load} onNew={() => setComposing(true)} />
+        )}
+
+        <section hidden={tab !== "signals"}>
           <div className="row between">
             <h2>{loaded ? t("Очередь: {n}", { n: incidents.length }) : t("Загружаем очередь…")}</h2>
             <label className="hint">
@@ -113,9 +133,24 @@ export function ConsolePage() {
       </SidebarDrawer>
 
       <div className="stage">
-        <IncidentMap incidents={incidents} selectedId={selectedId} onSelect={setSelectedId} />
+        <IncidentMap
+          incidents={incidents}
+          alerts={(alerts ?? []).map((a) => ({ id: a.id, rings: alertRings(a.area) }))}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
+        />
 
-        {selected && (
+        {composing && (
+          <AlertForm
+            onDone={() => {
+              setComposing(false);
+              void load();
+            }}
+            onCancel={() => setComposing(false)}
+          />
+        )}
+
+        {selected && !composing && (
           <section className="sheet">
             <div className="row between">
               <h2 className="grow">{selected.properties.title || categoryName(selected.properties)}</h2>

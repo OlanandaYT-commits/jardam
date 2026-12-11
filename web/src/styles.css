@@ -112,6 +112,16 @@ main { flex: 1; min-height: 0; }
 .banner div { padding: 8px 14px 10px; }
 .banner strong { display: block; font-size: 16px; font-weight: 800; line-height: 1.25; }
 .banner p { font-size: 13px; }
+.banner-meta { display: block; font-size: 12px; font-weight: 600; opacity: .8; }
+.banner.sev-1 { background: var(--paper); color: var(--ink); }
+.banner.sev-3 { background: var(--signal); color: #fff; }
+
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.tabs button[aria-pressed="true"] { background: var(--chip-on-bg); border-color: var(--chip-on-bg); color: var(--chip-on-ink); }
+.alerts-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.alerts-list li { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.alerts-list li + li { border-top: 1px solid var(--line); }
+.alerts-list strong { display: block; font-weight: 600; }
 
 .actions { position: absolute; z-index: 1000; left: 12px; right: 12px; bottom: 24px; display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; }
 .actions > *, .actions-row > * { pointer-events: auto; }

@@ -57,6 +57,8 @@ Dev-сервер проксирует `/api/...` на `http://127.0.0.1:8001`, �
 | `pages/LoginPage.tsx` | Вход и регистрация жителя. |
 | `components/IncidentMap.tsx` | Сама карта Leaflet: точки, круги, зоны предупреждений. |
 | `components/Sos.tsx` | Кнопка SOS, отправка и статус своего сигнала. |
+| `components/Alerts.tsx` | Объявления на пульте: список, «Снять» и форма нового. |
+| `alertArea.ts` | Зона объявления (Polygon или MultiPolygon) в кольца для карты. |
 | `auth.tsx` | Кто вошёл; вход, регистрация, выход. |
 | `api/client.ts` | Все запросы: токен и его обновление по `refresh`. |
 | `api/schema.d.ts` | **Генерируется** из `docs/openapi.json`. Руками не править. |
