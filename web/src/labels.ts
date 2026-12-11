@@ -4,7 +4,9 @@ export const CATEGORY_COLORS: Record<string, string> = {
   fire: "#d9480f",
   flood: "#1c7ed6",
   accident: "#f59f00",
-  storm: "#5f3dc4",
+  quake: "#8f5b34",
+  mudflow: "#5c7c2f",
+  gas_leak: "#0c8599",
   medical: "#e03131",
   crime_violent: "#212529",
   crime_property: "#495057",
@@ -16,10 +18,33 @@ export const CATEGORIES: [string, TextKey][] = [
   ["fire", "Пожар"],
   ["flood", "Подтопление"],
   ["accident", "ДТП"],
-  ["storm", "Ураган"],
+  ["quake", "Разрушения после толчков"],
+  ["mudflow", "Сель или оползень"],
+  ["gas_leak", "Утечка газа"],
   ["medical", "Медицина"],
   ["crime_property", "Имущественное преступление"],
   ["other", "Другое"],
+];
+
+/** Типы официальных объявлений, как Alert.Kind на сервере. */
+export const ALERT_KINDS: [string, TextKey][] = [
+  ["earthquake", "Подземные толчки"],
+  ["frost", "Сильный мороз"],
+  ["heat", "Сильная жара"],
+  ["snow_ice", "Снегопад и гололёд"],
+  ["mudflow", "Сель и оползни"],
+  ["avalanche", "Лавинная опасность"],
+  ["smog", "Загрязнение воздуха"],
+  ["wind", "Сильный ветер"],
+  ["outage", "Отключение света, газа или воды"],
+  ["flood", "Паводок"],
+  ["other", "Другое"],
+];
+
+export const SEVERITY_LABELS: [number, TextKey][] = [
+  [1, "Внимание"],
+  [2, "Опасно"],
+  [3, "Очень опасно"],
 ];
 
 export const STATUS_ACTIONS: [string, TextKey][] = [
@@ -58,6 +83,11 @@ const STATUS_NAMES: Record<string, TextKey> = {
 /** Сервер называет по-русски, поэтому переводим по коду. Незнакомое показываем как прислал сервер. */
 export const categoryName = (p: { category: string; category_label: string }) =>
   CATEGORY_NAMES[p.category] ? t(CATEGORY_NAMES[p.category]) : p.category_label;
+
+export const alertKindName = (a: { category: string; category_label: string }) => {
+  const key = ALERT_KINDS.find(([code]) => code === a.category)?.[1];
+  return key ? t(key) : a.category_label;
+};
 
 export const statusName = (p: { status: string; status_label: string }) =>
   STATUS_NAMES[p.status] ? t(STATUS_NAMES[p.status]) : p.status_label;
