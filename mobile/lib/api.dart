@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'config.dart';
 import 'models.dart';
 import 'phone.dart';
+import 'i18n.dart';
 
 const citizenOnlyMessage = 'Приложение для жителей. Службам — пульт на сайте';
 const sessionExpiredMessage = 'Сессия истекла. Войдите ещё раз';
@@ -251,7 +252,8 @@ class Api {
       }
     }
     final status = response.statusCode;
-    if (status >= 400) throw ApiException(_errorText(data) ?? 'Ошибка сервера ($status)', status);
+    if (status >= 400)
+      throw ApiException(_errorText(data) ?? tr('Ошибка сервера ({status})', {'status': status}), status);
     if (!readable) throw ApiException(badResponseMessage, status);
     return data;
   }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../api.dart';
 import '../widgets/emergency.dart';
+import '../i18n.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key, required this.api});
@@ -55,21 +56,21 @@ class _LoginScreenState extends State<LoginScreen> {
         child: ListView(
           padding: const EdgeInsets.all(24),
           children: [
-            const SizedBox(height: 48),
+            const Align(alignment: Alignment.centerRight, child: LanguageButton()),
             Text('Jardam', style: theme.textTheme.displaySmall?.copyWith(color: theme.colorScheme.primary)),
-            const Text('Карта происшествий Бишкека и кнопка SOS'),
+            Text(tr('Карта происшествий Бишкека и кнопка SOS')),
             const SizedBox(height: 32),
             TextField(
               controller: _phone,
               keyboardType: TextInputType.phone,
               autofillHints: const [AutofillHints.telephoneNumber],
-              decoration: const InputDecoration(labelText: 'Телефон', hintText: '+996 700 123 456'),
+              decoration: InputDecoration(labelText: tr('Телефон'), hintText: '+996 700 123 456'),
             ),
             const SizedBox(height: 12),
             if (_register) ...[
               TextField(
                 controller: _name,
-                decoration: const InputDecoration(labelText: 'Имя (необязательно)'),
+                decoration: InputDecoration(labelText: tr('Имя (необязательно)')),
               ),
               const SizedBox(height: 12),
             ],
@@ -78,13 +79,13 @@ class _LoginScreenState extends State<LoginScreen> {
               obscureText: true,
               onSubmitted: (_) => _busy ? null : _submit(),
               decoration: InputDecoration(
-                labelText: 'Пароль',
-                helperText: _register ? 'Не короче 8 символов и не только цифры' : null,
+                labelText: tr('Пароль'),
+                helperText: _register ? tr('Не короче 8 символов и не только цифры') : null,
               ),
             ),
             if (_error != null) ...[
               const SizedBox(height: 12),
-              Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+              Text(tr(_error!), style: TextStyle(color: theme.colorScheme.error)),
             ],
             const SizedBox(height: 12),
             WakingNotice(waking: widget.api.waking),
@@ -93,14 +94,14 @@ class _LoginScreenState extends State<LoginScreen> {
               onPressed: _busy ? null : _submit,
               child: _busy
                   ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                  : Text(_register ? 'Зарегистрироваться' : 'Войти'),
+                  : Text(_register ? tr('Зарегистрироваться') : tr('Войти')),
             ),
             TextButton(
               onPressed: _busy ? null : () => setState(() => _register = !_register),
-              child: Text(_register ? 'У меня уже есть аккаунт' : 'Первый раз? Регистрация'),
+              child: Text(_register ? tr('У меня уже есть аккаунт') : tr('Первый раз? Регистрация')),
             ),
             const SizedBox(height: 32),
-            Text('Экстренные телефоны', style: theme.textTheme.titleSmall),
+            Text(tr('Экстренные телефоны'), style: theme.textTheme.titleSmall),
             const SizedBox(height: 8),
             const EmergencyNumbers(),
           ],
