@@ -5,6 +5,7 @@ import type { components } from "../api/schema";
 import type { AgencyStats, FeatureCollection, IncidentFeature } from "../api/types";
 import { useAuth } from "../auth";
 import { IncidentMap } from "../components/IncidentMap";
+import { SidebarDrawer } from "../components/SidebarDrawer";
 import { t } from "../i18n";
 import { CATEGORY_COLORS, categoryName, formatDuration, STATUS_ACTIONS, statusName, timeAgo } from "../labels";
 import { ACTIVE_STATUSES } from "../mapQuery";
@@ -70,7 +71,7 @@ export function ConsolePage() {
 
   return (
     <div className="layout">
-      <aside className="sidebar">
+      <SidebarDrawer label={loaded ? t("Очередь · {n}", { n: incidents.length }) : t("Очередь")}>
         {stats && (
           <dl className="stats">
             <Stat label={t("Новые")} value={stats.new} />
@@ -109,7 +110,7 @@ export function ConsolePage() {
             })}
           </ul>
         </section>
-      </aside>
+      </SidebarDrawer>
 
       <div className="stage">
         <IncidentMap incidents={incidents} selectedId={selectedId} onSelect={setSelectedId} />

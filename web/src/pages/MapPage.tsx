@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { api } from "../api/client";
 import type { components } from "../api/schema";
 import type { FeatureCollection, IncidentFeature } from "../api/types";
 import { useAuth } from "../auth";
 import { type AlertArea, IncidentMap } from "../components/IncidentMap";
+import { SidebarDrawer } from "../components/SidebarDrawer";
 import { SosButton, SosCard, useSos } from "../components/Sos";
+import { type District, findDistrict } from "../district";
 import { t, type TextKey } from "../i18n";
 import { CATEGORIES, CATEGORY_COLORS, categoryName, EMERGENCY_NUMBERS, statusName, timeAgo } from "../labels";
 import { mapQuery } from "../mapQuery";
@@ -29,11 +31,24 @@ export function MapPage({ onLogin }: { onLogin: () => void }) {
   const sos = useSos(user && citizen ? user.id : null);
   const [showClosed, setShowClosed] = useState(false);
 
+  // Новости своего района: границы берём с сервера, а свой район находим на устройстве
+  const [districts, setDistricts] = useState<District[]>([]);
+  const [position, setPosition] = useState<[number, number] | null>(null);
+  const [wholeCity, setWholeCity] = useState(false);
+  useEffect(() => {
+    void api.GET("/api/v1/districts/").then(({ data }) => {
+      if (data) setDistricts((data as unknown as { features: District[] }).features);
+    });
+  }, []);
+  const onMyPosition = useCallback((lat: number, lon: number) => setPosition([lat, lon]), []);
+  const myDistrict = useMemo(() => (position ? findDistrict(districts, ...position) : null), [districts, position]);
+  const district = citizen && !wholeCity ? myDistrict : null;
+
   const load = async () => {
-    const query = mapQuery({ bbox, categories, privileged: !citizen, showClosed });
+    const query = mapQuery({ bbox, categories, privileged: !citizen, showClosed, district });
     const [inc, al] = await Promise.all([
       api.GET("/api/v1/incidents/", { params: { query } }),
-      api.GET("/api/v1/alerts/"),
+      api.GET("/api/v1/alerts/", { params: { query: district ? { district } : {} } as never }),
     ]);
     if (inc.data) {
       setIncidents((inc.data as unknown as FeatureCollection).features);
@@ -41,7 +56,7 @@ export function MapPage({ onLogin }: { onLogin: () => void }) {
     }
     if (al.data) setAlerts(al.data);
   };
-  usePolling(load, 10_000, [bbox, categories.join(","), citizen, showClosed]);
+  usePolling(load, 10_000, [bbox, categories.join(","), citizen, showClosed, district]);
 
   const alertAreas: AlertArea[] = useMemo(
     () =>
@@ -57,7 +72,7 @@ export function MapPage({ onLogin }: { onLogin: () => void }) {
 
   return (
     <div className="layout">
-      <aside className="sidebar">
+      <SidebarDrawer label={loaded ? t("Что происходит · {n}", { n: incidents.length }) : t("Что происходит")}>
         <nav className="numbers" aria-label={t("Экстренные телефоны")}>
           {EMERGENCY_NUMBERS.map(([number, label]) => (
             <a key={number} href={`tel:${number}`}>
@@ -83,13 +98,28 @@ export function MapPage({ onLogin }: { onLogin: () => void }) {
 
         <section>
           <div className="row between">
-            <h2>{loaded ? t("События на карте: {n}", { n: incidents.length }) : t("Загружаем события…")}</h2>
+            <h2>
+              {!loaded
+                ? t("Загружаем события…")
+                : district
+                  ? t("{district}: событий — {n}", { district, n: incidents.length })
+                  : t("События на карте: {n}", { n: incidents.length })}
+            </h2>
             {!citizen && (
               <label className="hint">
                 <input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} /> {t("показать закрытые")}
               </label>
             )}
           </div>
+          {citizen && myDistrict && (
+            <button className="chip" aria-pressed={!wholeCity} onClick={() => setWholeCity(!wholeCity)}>
+              {t("Только мой район: {district}", { district: myDistrict })}
+            </button>
+          )}
+          {citizen && !position && <p className="hint">{t("Нажмите ◎ на карте, чтобы видеть новости своего района.")}</p>}
+          {citizen && position && districts.length > 0 && !myDistrict && (
+            <p className="hint">{t("Вы вне районов Бишкека: новости по областям пока не подключены.")}</p>
+          )}
           {loaded && incidents.length === 0 && <p className="hint">{t("Здесь тихо. Отодвиньте карту или снимите фильтр.")}</p>}
           <ul className="list">
             {incidents.map((f) => (
@@ -108,7 +138,7 @@ export function MapPage({ onLogin }: { onLogin: () => void }) {
             ))}
           </ul>
         </section>
-      </aside>
+      </SidebarDrawer>
 
       <div className={picking ? "stage picking" : "stage"}>
         <IncidentMap
@@ -118,6 +148,7 @@ export function MapPage({ onLogin }: { onLogin: () => void }) {
           draft={draft}
           showRadius
           showMyLocation
+          onMyPosition={onMyPosition}
           onSelect={setSelectedId}
           onBoundsChange={setBbox}
           onMapClick={(lat, lon) => {

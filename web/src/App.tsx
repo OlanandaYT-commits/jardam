@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 
 import { isOperator, useAuth } from "./auth";
-import { type Lang, LANGS, setLang, t, useLang } from "./i18n";
+import { Settings } from "./components/Settings";
+import { t, useLang } from "./i18n";
 import { ROLE_LABELS } from "./labels";
 import { ConsolePage } from "./pages/ConsolePage";
 import { LandingPage } from "./pages/LandingPage";
@@ -20,7 +21,7 @@ const pageFromHash = (): Page => {
 export function App() {
   const { user, loading, logout } = useAuth();
   const [page, setPage] = useState<Page>(pageFromHash);
-  const lang = useLang();
+  useLang(); // смена языка перерисовывает всё дерево
 
   useEffect(() => {
     const onChange = () => setPage(pageFromHash());
@@ -59,13 +60,7 @@ export function App() {
           )}
         </nav>
         <div className="grow" />
-        <select className="lang" aria-label={t("Язык")} value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
-          {LANGS.map(([code, name]) => (
-            <option key={code} value={code}>
-              {name}
-            </option>
-          ))}
-        </select>
+        <Settings />
         {user ? (
           <>
             <span className="who">

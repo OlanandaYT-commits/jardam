@@ -17,6 +17,7 @@ from rest_framework.views import APIView
 from accounts.permissions import IsAgencyOrAdmin
 from audit.models import AuditLog
 
+from .districts import district_collection, district_from
 from .models import Incident
 from .policy import (
     display_point,
@@ -113,6 +114,7 @@ class IncidentFeatureCollectionView(APIView):
             OpenApiParameter("since", OpenApiTypes.DATETIME, description="updated_at >= since (polling)"),
             OpenApiParameter("categories", OpenApiTypes.STR, description="fire,flood,accident"),
             OpenApiParameter("status", OpenApiTypes.STR, description="new,verified,in_progress"),
+            OpenApiParameter("district", OpenApiTypes.STR, description="Только события этого района (название из /districts/)"),
             OpenApiParameter("limit", OpenApiTypes.INT),
         ],
         responses={200: OpenApiTypes.OBJECT},
@@ -145,6 +147,12 @@ class IncidentFeatureCollectionView(APIView):
             if not privileged:
                 cx, cy = center.x, center.y
                 checks.append(lambda lon, lat: distance_m(lon, lat, cx, cy) <= radius)
+
+        district = district_from(request.query_params)
+        if district is not None:
+            qs = qs.filter(location__dwithin=(district, D(m=margin_m)))
+            area = district.prepared
+            checks.append(lambda lon, lat: area.covers(Point(lon, lat, srid=4326)))
 
         date_from = parse_dt(request.query_params.get("from"))
         if date_from:
@@ -185,6 +193,14 @@ class IncidentFeatureCollectionView(APIView):
                 if len(features) >= limit:
                     break
         return Response({"type": "FeatureCollection", "features": features})
+
+
+class DistrictListView(APIView):
+    """Границы районов: клиент сам находит свой, не присылая координаты."""
+
+    @extend_schema(operation_id="districts_list", responses={200: OpenApiTypes.OBJECT})
+    def get(self, request):
+        return Response(district_collection())
 
 
 class IncidentDetailView(APIView):
