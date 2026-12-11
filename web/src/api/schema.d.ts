@@ -84,6 +84,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/agency/incidents/{id}/photos/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["agency_incident_photos_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agency/incidents/{id}/photos/{photo_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["agency_incident_photo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/agency/incidents/{id}/status/": {
         parameters: {
             query?: never;
@@ -144,6 +176,23 @@ export interface paths {
         put?: never;
         /** @description Вход: телефон/username + пароль (поле code). */
         post: operations["v1_auth_login_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/logout/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Выход: refresh-токен перестаёт действовать. */
+        post: operations["v1_auth_logout_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -261,6 +310,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Прямое создание инцидента, минуя склейку, — только службам. Жители шлют /reports/. */
         post: operations["v1_incidents_create_create"];
         delete?: never;
         options?: never;
@@ -462,6 +512,14 @@ export interface components {
             /** @description Пароль. У демо-пользователей это DEMO_LOGIN_CODE */
             code: string;
         };
+        Photo: {
+            /** Format: uuid */
+            readonly id: string;
+            width: number;
+            height: number;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
         /** @description Регистрация только для жителей. Аккаунты служб заводит администратор в /admin/. */
         Register: {
             phone: string;
@@ -483,6 +541,11 @@ export interface components {
              * @description «Я тоже вижу»: подтвердить существующий инцидент вместо поиска по месту
              */
             incident_id?: string | null;
+            /**
+             * Format: binary
+             * @description Фото (JPEG, PNG, WebP до 10 МБ), только в multipart/form-data. Видят только службы
+             */
+            photo?: string;
         };
         /**
          * @description * `citizen` - Гражданин
@@ -554,9 +617,12 @@ export interface components {
             /** @default  */
             quiet_hours: string;
         };
-        TokenRefresh: {
-            readonly access: string;
+        TokenBlacklist: {
             refresh: string;
+        };
+        TokenRefresh: {
+            refresh: string;
+            readonly access: string;
         };
         /**
          * @description * `police` - Полиция
@@ -712,6 +778,49 @@ export interface operations {
             };
         };
     };
+    agency_incident_photos_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Photo"][];
+                };
+            };
+        };
+    };
+    agency_incident_photo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                photo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+        };
+    };
     v1_agency_incidents_status_create: {
         parameters: {
             query?: never;
@@ -814,6 +923,31 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    v1_auth_logout_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenBlacklist"];
+                "application/x-www-form-urlencoded": components["schemas"]["TokenBlacklist"];
+                "multipart/form-data": components["schemas"]["TokenBlacklist"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenBlacklist"];
                 };
             };
         };

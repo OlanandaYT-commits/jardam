@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { api } from "../api/client";
 import type { components } from "../api/schema";
@@ -121,6 +121,7 @@ export function ConsolePage() {
               <button onClick={() => setSelectedId(null)}>Свернуть</button>
             </div>
             <p>{selected.properties.description || "Без описания"}</p>
+            <Photos key={selected.id} incidentId={selected.id} version={selected.properties.updated_at} />
             <div className="meta">
               <span>{selected.properties.category_label}</span>
               <span>{selected.properties.status_label}</span>
@@ -145,6 +146,44 @@ export function ConsolePage() {
           </section>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Фото из сообщений. <img> не умеет слать токен, поэтому качаем сами. */
+function Photos({ incidentId, version }: { incidentId: string; version: string }) {
+  const [urls, setUrls] = useState<string[]>([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const created: string[] = [];
+    void (async () => {
+      const list = await api.GET("/api/v1/agency/incidents/{id}/photos/", { params: { path: { id: incidentId } } });
+      if (!list.data) return;
+      for (const photo of list.data) {
+        const file = await api.GET("/api/v1/agency/incidents/{id}/photos/{photo_id}/", {
+          params: { path: { id: incidentId, photo_id: photo.id } },
+          parseAs: "blob",
+        });
+        if (cancelled) return;
+        if (file.data) created.push(URL.createObjectURL(file.data as unknown as Blob));
+      }
+      if (!cancelled) setUrls([...created]);
+    })();
+    return () => {
+      cancelled = true;
+      created.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, [incidentId, version]);
+
+  if (urls.length === 0) return null;
+  return (
+    <div className="photos">
+      {urls.map((url, i) => (
+        <a key={url} href={url} target="_blank" rel="noreferrer">
+          <img src={url} alt={`Фото ${i + 1}`} />
+        </a>
+      ))}
     </div>
   );
 }
