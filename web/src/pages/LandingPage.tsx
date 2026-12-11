@@ -4,7 +4,8 @@ import "../landing.css";
 import type { ReactNode } from "react";
 
 import { isOperator, useAuth } from "../auth";
-import { type Lang, LANGS, setLang, t, type TextKey, useLang } from "../i18n";
+import { Settings } from "../components/Settings";
+import { t, type TextKey } from "../i18n";
 import { CATEGORY_COLORS, EMERGENCY_NUMBERS } from "../labels";
 
 interface Props {
@@ -39,7 +40,6 @@ const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ b
 /** Страница о приложении: открывается первой, кнопки сверху ведут на карту. */
 export function LandingPage({ onMap, onLogin, onConsole }: Props) {
   const { user, logout } = useAuth();
-  const lang = useLang();
 
   return (
     <div className="landing">
@@ -57,13 +57,7 @@ export function LandingPage({ onMap, onLogin, onConsole }: Props) {
           ))}
         </nav>
         <div className="l-actions">
-          <select className="l-lang" aria-label={t("Язык")} value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
-            {LANGS.map(([code, name]) => (
-              <option key={code} value={code}>
-                {name}
-              </option>
-            ))}
-          </select>
+          <Settings />
           {isOperator(user) && <button onClick={onConsole}>{t("Пульт")}</button>}
           {user ? <button onClick={logout}>{t("Выйти")}</button> : <button onClick={onLogin}>{t("Войти")}</button>}
           <button className="l-primary" onClick={onMap}>
