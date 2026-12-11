@@ -35,6 +35,7 @@ textarea { min-height: 88px; resize: vertical; }
 .topbar button.primary { background: var(--signal); border-color: var(--signal); }
 .topbar nav { display: flex; gap: 4px; }
 .logo { margin-right: 4px; font-size: 20px; font-weight: 800; }
+.topbar select.lang { width: auto; min-height: 36px; flex: none; padding: 4px 6px; border: 1px solid #6c7f9b; background: var(--ink); color: #fff; font-weight: 600; }
 .who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; color: #b8c6da; font-size: 13px; line-height: 1.25; }
 .who b { display: block; overflow: hidden; text-overflow: ellipsis; color: #fff; }
 main { flex: 1; min-height: 0; }
@@ -131,6 +132,8 @@ button.link { min-height: 0; padding: 4px; border: 0; background: none; color: v
   .topbar { gap: 6px; }
   .logo { margin-right: 0; font-size: 18px; }
   .who { display: none; }
+  .topbar button, .topbar select.lang { padding-left: 8px; padding-right: 8px; }
+  .topbar select.lang { padding: 4px; }
   .layout { flex-direction: column; }
   .stage { order: -1; flex: none; height: 52%; }
   .sidebar { width: auto; flex: 1; min-height: 0; gap: 16px; border-right: 0; border-top: 1px solid var(--line); }

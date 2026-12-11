@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "../api/client";
 import type { components } from "../api/schema";
 import { bestPosition } from "../geolocation";
+import { t, type TextKey } from "../i18n";
 import { usePolling } from "../usePolling";
 
 type Signal = components["schemas"]["SOSStatus"];
@@ -110,7 +111,7 @@ export function SosButton({ onFire }: { onFire: () => void }) {
   return (
     <button
       className={holding ? "sos holding" : "sos"}
-      aria-label="SOS: удерживайте две секунды, чтобы отправить сигнал службам"
+      aria-label={t("SOS: удерживайте две секунды, чтобы отправить сигнал службам")}
       onPointerDown={(e) => e.button === 0 && press()}
       onPointerUp={release}
       onPointerLeave={release}
@@ -121,12 +122,12 @@ export function SosButton({ onFire }: { onFire: () => void }) {
       onContextMenu={(e) => e.preventDefault()}
     >
       SOS
-      <small>{holding ? "держите" : "держать 2 с"}</small>
+      <small>{holding ? t("держите") : t("держать 2 с")}</small>
     </button>
   );
 }
 
-const PROBLEMS: Record<SosProblem, [string, string]> = {
+const PROBLEMS: Record<SosProblem, [TextKey, TextKey]> = {
   login: ["Нужно войти", "Без входа сигнал с сайта не отправить."],
   location: ["Не получилось узнать, где вы", "Разрешите доступ к геолокации или отметьте место сами."],
   send: ["Сигнал не отправлен", "Нет связи или ошибка сервера."],
@@ -135,12 +136,15 @@ const PROBLEMS: Record<SosProblem, [string, string]> = {
 };
 
 function signalText(signal: Signal): [string, string] {
-  if (signal.state === "sent") return ["Сигнал отправлен", "Ждём, пока оператор его примет."];
+  if (signal.state === "sent") return [t("Сигнал отправлен"), t("Ждём, пока оператор его примет.")];
   if (signal.state === "accepted") {
-    return ["Сигнал принят", signal.accepted_by ? `${signal.accepted_by}: оператор видит ваш сигнал.` : "Оператор видит ваш сигнал."];
+    const seen = signal.accepted_by
+      ? t("{name}: оператор видит ваш сигнал.", { name: signal.accepted_by })
+      : t("Оператор видит ваш сигнал.");
+    return [t("Сигнал принят"), seen];
   }
-  if (signal.state === "in_progress") return ["Службы работают по вашему сигналу", signal.accepted_by ?? ""];
-  return ["Вызов закрыт", "Если помощь ещё нужна, звоните 112 или отправьте SOS снова."];
+  if (signal.state === "in_progress") return [t("Службы работают по вашему сигналу"), signal.accepted_by ?? ""];
+  return [t("Вызов закрыт"), t("Если помощь ещё нужна, звоните 112 или отправьте SOS снова.")];
 }
 
 export function SosCard({
@@ -157,10 +161,10 @@ export function SosCard({
 
   const [title, text] = step
     ? step === "locating"
-      ? ["Определяем, где вы…", "Разрешите доступ к геолокации, если браузер спросит."]
-      : ["Отправляем сигнал…", ""]
+      ? [t("Определяем, где вы…"), t("Разрешите доступ к геолокации, если браузер спросит.")]
+      : [t("Отправляем сигнал…"), ""]
     : problem
-      ? PROBLEMS[problem]
+      ? PROBLEMS[problem].map((key) => t(key))
       : signalText(signal!);
   const tone = problem ? "bad" : !step && signal && (signal.state === "accepted" || signal.state === "in_progress") ? "good" : "wait";
   const closed = !step && !problem && signal?.state === "closed";
@@ -172,13 +176,13 @@ export function SosCard({
       <div className="row">
         {!closed && (
           <a className="button primary" href="tel:112">
-            Позвонить 112
+            {t("Позвонить 112")}
           </a>
         )}
-        {(problem === "location" || step === "locating") && <button onClick={onPickOnMap}>Отметить на карте</button>}
-        {problem === "login" && <button onClick={onLogin}>Войти</button>}
-        {(problem || step === "locating") && <button onClick={sos.cancel}>{problem ? "Закрыть" : "Отмена"}</button>}
-        {closed && <button onClick={sos.dismiss}>Понятно</button>}
+        {(problem === "location" || step === "locating") && <button onClick={onPickOnMap}>{t("Отметить на карте")}</button>}
+        {problem === "login" && <button onClick={onLogin}>{t("Войти")}</button>}
+        {(problem || step === "locating") && <button onClick={sos.cancel}>{problem ? t("Закрыть") : t("Отмена")}</button>}
+        {closed && <button onClick={sos.dismiss}>{t("Понятно")}</button>}
       </div>
     </section>
   );
