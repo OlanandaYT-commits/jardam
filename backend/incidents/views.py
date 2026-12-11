@@ -263,8 +263,14 @@ class SOSView(APIView):
             Agency.objects.annotate(distance=Distance("center", point))
             .order_by("distance")[:3]
         )
+        from agencies.routing import sla_deadline_for
+
         dispatches = [
-            Dispatch.objects.create(incident=incident, agency=agency)
+            Dispatch.objects.create(
+                incident=incident,
+                agency=agency,
+                sla_deadline=sla_deadline_for(incident.category),
+            )
             for agency in nearest
         ]
 
