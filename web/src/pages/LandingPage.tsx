@@ -35,6 +35,9 @@ const FAQ: [TextKey, TextKey][] = [
   ["Это уже настоящая служба?", "Пока это демонстрационный проект: не рассчитывайте на него в настоящей беде."],
 ];
 
+/** Всегда файл из последнего релиза: имя `jardam.apk` в релизах не менять. */
+const APK_URL = "https://github.com/OlanandaYT-commits/jardam/releases/latest/download/jardam.apk";
+
 const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
 
 /** Страница о приложении: открывается первой, кнопки сверху ведут на карту. */
@@ -76,8 +79,12 @@ export function LandingPage({ onMap, onLogin, onConsole }: Props) {
             <button className="l-primary" onClick={onMap}>
               {t("Открыть карту")}
             </button>
+            <a className="button l-download" href={APK_URL}>
+              {t("Скачать приложение")}
+            </a>
             <button onClick={() => scrollTo("how")}>{t("Что умеет")}</button>
           </div>
+          <p className="l-caption">{t("Приложение для Android. При установке телефон попросит разрешить файлы из браузера.")}</p>
 
           <Scene className="l-scene-hero">
             <div className="l-doc l-doc-list">
