@@ -1,5 +1,6 @@
 from django.contrib.gis.geos import Point
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from accounts.models import User
@@ -44,6 +45,23 @@ class DispatchFlowTests(TestCase):
         incident = self.report_fire()
         agencies = set(incident.dispatches.values_list("agency_id", flat=True))
         self.assertEqual(agencies, {self.fire.id, self.ambulance.id})
+
+    def test_sla_depends_on_category(self):
+        incident = self.report_fire()
+        deadline = incident.dispatches.first().sla_deadline
+        minutes = (deadline - timezone.now()).total_seconds() / 60
+        self.assertAlmostEqual(minutes, 5, delta=0.5)
+
+    def test_sos_sla_is_five_minutes(self):
+        self.client.force_authenticate(self.citizen)
+        response = self.client.post(
+            "/api/v1/sos/", {"lat": CENTER[0], "lon": CENTER[1], "silent": True}, format="json"
+        )
+        self.assertEqual(response.status_code, 201)
+        incident = Incident.objects.get(pk=response.data["incident_id"])
+        for dispatch in incident.dispatches.all():
+            minutes = (dispatch.sla_deadline - timezone.now()).total_seconds() / 60
+            self.assertAlmostEqual(minutes, 5, delta=0.5)
 
     def test_duplicate_report_does_not_duplicate_dispatches(self):
         first = self.report_fire()
