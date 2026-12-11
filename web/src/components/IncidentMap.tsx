@@ -10,7 +10,7 @@ import { MyLocation } from "./MyLocation";
 
 export interface AlertArea {
   id: string;
-  ring: [number, number][]; // [lat, lon]
+  rings: [number, number][][]; // по кольцу [lat, lon] на каждую часть зоны
 }
 
 interface Props {
@@ -66,15 +66,17 @@ export function IncidentMap({ incidents, alerts = [], selectedId, draft, showRad
       <MapEvents onMapClick={onMapClick} onBoundsChange={onBoundsChange} />
       <MapSync target={picked ? [picked[1], picked[0]] : undefined} />
 
-      {alerts.map((a) => (
+      {alerts.flatMap((a) =>
         // Не перехватывает клики: внутри зоны тоже можно отметить место происшествия
-        <Polygon
-          key={a.id}
-          positions={a.ring}
-          interactive={false}
-          pathOptions={{ color: "#5f3dc4", weight: 1, fillOpacity: 0.06, dashArray: "6 6" }}
-        />
-      ))}
+        a.rings.map((ring, i) => (
+          <Polygon
+            key={`${a.id}-${i}`}
+            positions={ring}
+            interactive={false}
+            pathOptions={{ color: "#5f3dc4", weight: 1, fillOpacity: 0.06, dashArray: "6 6" }}
+          />
+        )),
+      )}
 
       {incidents.map((f) => {
         const [lon, lat] = f.geometry.coordinates;

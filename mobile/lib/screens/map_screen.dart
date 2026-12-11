@@ -19,6 +19,7 @@ import '../widgets/sos_card.dart';
 import 'map_buttons.dart';
 import 'sheets.dart';
 import '../i18n.dart';
+import '../theme.dart';
 
 class MapScreen extends StatefulWidget {
   const MapScreen({super.key, required this.api});
@@ -161,6 +162,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       appBar: AppBar(
         title: const Text('Jardam'),
         actions: [
+          const ThemeButton(),
           const LanguageButton(),
           IconButton(tooltip: tr('Обновить'), onPressed: _feed.load, icon: const Icon(Icons.refresh)),
           IconButton(tooltip: tr('Выйти'), onPressed: () => widget.api.logout(), icon: const Icon(Icons.logout)),
@@ -210,9 +212,9 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         PolygonLayer(
           polygons: [
             for (final a in _feed.alerts)
-              if (a.area != null)
+              for (final ring in a.area ?? const <List<LatLng>>[])
                 Polygon(
-                  points: a.area!,
+                  points: ring,
                   color: const Color(0x105F3DC4),
                   borderColor: const Color(0xFF5F3DC4),
                   borderStrokeWidth: 1,

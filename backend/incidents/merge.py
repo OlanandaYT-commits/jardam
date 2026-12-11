@@ -5,9 +5,10 @@ from datetime import timedelta
 from django.contrib.gis.geos import Point
 from django.contrib.gis.measure import D
 from django.db import transaction
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
-from .models import Incident
+from .models import Incident, Report
 
 MERGE_RADIUS_M = 300
 MERGE_WINDOW = timedelta(hours=2)
@@ -30,12 +31,15 @@ def find_matching_incident(
 ) -> Incident | None:
     """Ищем только среди того, что отправителю и так видно: ответ уходит ему."""
     occurred_at = occurred_at or timezone.now()
+    since = occurred_at - MERGE_WINDOW
+    # Долгий пожар остаётся тем же, пока о нём продолжают сообщать
+    still_reported = Exists(Report.objects.filter(incident=OuterRef("pk"), created_at__gte=since))
     return (
         Incident.objects.visible_to(role)
         .filter(
+            Q(occurred_at__gte=since) | still_reported,
             category=category,
             status__in=ACTIVE_STATUSES,
-            occurred_at__gte=occurred_at - MERGE_WINDOW,
             location__dwithin=(point, D(m=MERGE_RADIUS_M)),
         )
         .order_by("-occurred_at")

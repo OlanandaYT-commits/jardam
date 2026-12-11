@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../api.dart';
 import '../widgets/emergency.dart';
 import '../i18n.dart';
+import '../theme.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key, required this.api});
@@ -56,7 +57,7 @@ class _LoginScreenState extends State<LoginScreen> {
         child: ListView(
           padding: const EdgeInsets.all(24),
           children: [
-            const Align(alignment: Alignment.centerRight, child: LanguageButton()),
+            const Row(mainAxisAlignment: MainAxisAlignment.end, children: [ThemeButton(), LanguageButton()]),
             Text('Jardam', style: theme.textTheme.displaySmall?.copyWith(color: theme.colorScheme.primary)),
             Text(tr('Карта происшествий Бишкека и кнопка SOS')),
             const SizedBox(height: 32),

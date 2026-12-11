@@ -118,14 +118,14 @@ export function LandingPage({ onMap, onLogin, onConsole }: Props) {
             points={["Фильтр по категориям", "Смотреть можно без входа"]}
           >
             <div className="l-doc l-doc-alert">
-              <b>{t("Штормовое предупреждение")}</b>
+              <b>{t("Сильный мороз")}</b>
               <div className="l-chips">
                 {(
                   [
                     ["fire", "Пожар"],
                     ["flood", "Подтопление"],
                     ["accident", "ДТП"],
-                    ["storm", "Ураган"],
+                    ["mudflow", "Сель или оползень"],
                   ] as [string, TextKey][]
                 ).map(([category, label]) => (
                   <span key={category}>

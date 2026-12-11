@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { alertRings } from "../alertArea";
 import { api } from "../api/client";
 import type { components } from "../api/schema";
 import type { FeatureCollection, IncidentFeature } from "../api/types";
@@ -9,7 +10,7 @@ import { SidebarDrawer } from "../components/SidebarDrawer";
 import { SosButton, SosCard, useSos } from "../components/Sos";
 import { type District, findDistrict } from "../district";
 import { t, type TextKey } from "../i18n";
-import { CATEGORIES, CATEGORY_COLORS, categoryName, EMERGENCY_NUMBERS, statusName, timeAgo } from "../labels";
+import { alertKindName, CATEGORIES, CATEGORY_COLORS, categoryName, EMERGENCY_NUMBERS, statusName, timeAgo } from "../labels";
 import { mapQuery } from "../mapQuery";
 import { usePolling } from "../usePolling";
 
@@ -58,15 +59,7 @@ export function MapPage({ onLogin }: { onLogin: () => void }) {
   };
   usePolling(load, 10_000, [bbox, categories.join(","), citizen, showClosed, district]);
 
-  const alertAreas: AlertArea[] = useMemo(
-    () =>
-      alerts.flatMap((a) => {
-        const area = a.area as unknown as { coordinates: [number, number][][] } | null;
-        if (!area) return [];
-        return [{ id: a.id, ring: area.coordinates[0].map(([lon, lat]) => [lat, lon]) }];
-      }),
-    [alerts],
-  );
+  const alertAreas: AlertArea[] = useMemo(() => alerts.map((a) => ({ id: a.id, rings: alertRings(a.area) })), [alerts]);
 
   const toggle = (c: string) => setCategories((prev) => (prev.includes(c) ? prev.filter((x) => x !== c) : [...prev, c]));
 
@@ -162,8 +155,11 @@ export function MapPage({ onLogin }: { onLogin: () => void }) {
         {alerts.length > 0 && (
           <div className="banners">
             {alerts.map((a) => (
-              <div key={a.id} className="banner" role="alert">
+              <div key={a.id} className={`banner sev-${a.severity}`} role="alert">
                 <div>
+                  <span className="banner-meta">
+                    {[alertKindName(a), a.district, a.source].filter(Boolean).join(" · ")}
+                  </span>
                   <strong>{a.headline}</strong>
                   <p>{a.description}</p>
                 </div>

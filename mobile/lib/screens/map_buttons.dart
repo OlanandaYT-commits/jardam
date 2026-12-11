@@ -5,6 +5,8 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../i18n.dart';
+
 class MapButtons extends StatelessWidget {
   final MapController controller;
 
@@ -16,29 +18,34 @@ class MapButtons extends StatelessWidget {
 
     try {
       if (!await Geolocator.isLocationServiceEnabled()) {
-        show('Включите геолокацию на телефоне');
+        show(tr('Включите геолокацию на телефоне'));
         return;
       }
       var permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
       }
-      if (permission == LocationPermission.denied ||
-          permission == LocationPermission.deniedForever) {
-        show('Нет доступа к геолокации');
+      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+        show(tr('Нет доступа к геолокации'));
         return;
       }
       final position = await Geolocator.getCurrentPosition();
       if (!context.mounted) return;
       controller.move(LatLng(position.latitude, position.longitude), 15);
     } catch (e) {
-      show('Не удалось определить местоположение');
+      show(tr('Не удалось определить местоположение'));
     }
   }
 
-  Widget _button({required String tooltip, required Widget icon, required VoidCallback onPressed}) {
+  Widget _button(
+    BuildContext context, {
+    required String tooltip,
+    required Widget icon,
+    required VoidCallback onPressed,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
     return Material(
-      color: Colors.white,
+      color: scheme.surface,
       elevation: 3,
       borderRadius: BorderRadius.circular(16),
       child: IconButton(
@@ -46,7 +53,7 @@ class MapButtons extends StatelessWidget {
         onPressed: onPressed,
         icon: icon,
         iconSize: 30,
-        color: Colors.black87,
+        color: scheme.onSurface,
         padding: const EdgeInsets.all(14),
       ),
     );
@@ -62,21 +69,20 @@ class MapButtons extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             _button(
-              tooltip: 'Моё местоположение',
+              context,
+              tooltip: tr('Моё местоположение'),
               icon: const Icon(Icons.near_me),
               onPressed: () => _goToMe(context),
             ),
             const SizedBox(height: 16),
             _button(
-              tooltip: 'Повернуть на север',
+              context,
+              tooltip: tr('Повернуть на север'),
               icon: StreamBuilder<MapEvent>(
                 stream: controller.mapEventStream,
                 builder: (context, snapshot) {
                   final rotation = snapshot.data?.camera.rotation ?? 0;
-                  return Transform.rotate(
-                    angle: (rotation - 45) * math.pi / 180,
-                    child: const Icon(Icons.explore),
-                  );
+                  return Transform.rotate(angle: (rotation - 45) * math.pi / 180, child: const Icon(Icons.explore));
                 },
               ),
               onPressed: () => controller.rotate(0),
