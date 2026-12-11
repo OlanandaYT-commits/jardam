@@ -17,6 +17,7 @@ import '../widgets/emergency.dart';
 import '../widgets/sos_button.dart';
 import '../widgets/sos_card.dart';
 import 'sheets.dart';
+import '../i18n.dart';
 
 class MapScreen extends StatefulWidget {
   const MapScreen({super.key, required this.api});
@@ -102,7 +103,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       builder: (_) => ReportSheet(api: widget.api, point: _me ?? _map.camera.center, usesGps: _me != null),
     );
     if (sent == true && mounted) {
-      _toast('Спасибо! Сообщение передано службам.');
+      _toast(tr('Спасибо! Сообщение передано службам.'));
       unawaited(_feed.load());
     }
   }
@@ -123,10 +124,10 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
               incidentId: incident.id,
             );
             if (!mounted) return;
-            _toast('Подтверждение отправлено');
+            _toast(tr('Подтверждение отправлено'));
             unawaited(_feed.load());
           } on ApiException catch (e) {
-            _toast(e.message);
+            _toast(tr(e.message));
           }
         },
       ),
@@ -159,8 +160,9 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
       appBar: AppBar(
         title: const Text('Jardam'),
         actions: [
-          IconButton(tooltip: 'Обновить', onPressed: _feed.load, icon: const Icon(Icons.refresh)),
-          IconButton(tooltip: 'Выйти', onPressed: () => widget.api.logout(), icon: const Icon(Icons.logout)),
+          const LanguageButton(),
+          IconButton(tooltip: tr('Обновить'), onPressed: _feed.load, icon: const Icon(Icons.refresh)),
+          IconButton(tooltip: tr('Выйти'), onPressed: () => widget.api.logout(), icon: const Icon(Icons.logout)),
         ],
       ),
       body: SafeArea(
@@ -284,8 +286,8 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
             child: ListTile(
               dense: true,
               leading: const Icon(Icons.wifi_off),
-              title: Text(error),
-              subtitle: _feed.fromCache ? const Text('Показаны сохранённые данные') : null,
+              title: Text(tr(error)),
+              subtitle: _feed.fromCache ? Text(tr('Показаны сохранённые данные')) : null,
             ),
           ),
         AlertBanners(alerts: _feed.alerts),
@@ -319,7 +321,7 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
               FloatingActionButton.extended(
                 onPressed: _openReport,
                 icon: const Icon(Icons.add_alert),
-                label: const Text('Сообщить'),
+                label: Text(tr('Сообщить')),
               ),
             ],
           ),
@@ -336,15 +338,15 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Нажмите на карту, где вы', style: Theme.of(context).textTheme.titleMedium),
+            Text(tr('Нажмите на карту, где вы'), style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
               runSpacing: 4,
               children: [
-                FilledButton(onPressed: _picked == null ? null : _sendPicked, child: const Text('Отправить SOS сюда')),
+                FilledButton(onPressed: _picked == null ? null : _sendPicked, child: Text(tr('Отправить SOS сюда'))),
                 const Call112Button(),
-                TextButton(onPressed: _stopPicking, child: const Text('Отмена')),
+                TextButton(onPressed: _stopPicking, child: Text(tr('Отмена'))),
               ],
             ),
           ],

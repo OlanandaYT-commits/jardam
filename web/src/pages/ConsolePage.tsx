@@ -5,7 +5,8 @@ import type { components } from "../api/schema";
 import type { AgencyStats, FeatureCollection, IncidentFeature } from "../api/types";
 import { useAuth } from "../auth";
 import { IncidentMap } from "../components/IncidentMap";
-import { CATEGORY_COLORS, formatDuration, STATUS_ACTIONS, timeAgo } from "../labels";
+import { t } from "../i18n";
+import { CATEGORY_COLORS, categoryName, formatDuration, STATUS_ACTIONS, statusName, timeAgo } from "../labels";
 import { usePolling } from "../usePolling";
 
 type Dispatch = components["schemas"]["Dispatch"];
@@ -73,21 +74,21 @@ export function ConsolePage() {
       <aside className="sidebar">
         {stats && (
           <dl className="stats">
-            <Stat label="Новые" value={stats.new} />
-            <Stat label="В работе" value={stats.in_progress} />
-            <Stat label="Закрыто" value={stats.resolved} />
-            <Stat label="Просрочено" value={stats.overdue} danger={stats.overdue > 0} />
+            <Stat label={t("Новые")} value={stats.new} />
+            <Stat label={t("В работе")} value={stats.in_progress} />
+            <Stat label={t("Закрыто")} value={stats.resolved} />
+            <Stat label={t("Просрочено")} value={stats.overdue} danger={stats.overdue > 0} />
           </dl>
         )}
 
         <section>
           <div className="row between">
-            <h2>{loaded ? `Очередь: ${incidents.length}` : "Загружаем очередь…"}</h2>
+            <h2>{loaded ? t("Очередь: {n}", { n: incidents.length }) : t("Загружаем очередь…")}</h2>
             <label className="hint">
-              <input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} /> показать закрытые
+              <input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} /> {t("показать закрытые")}
             </label>
           </div>
-          {loaded && incidents.length === 0 && <p className="hint">Новых сигналов нет.</p>}
+          {loaded && incidents.length === 0 && <p className="hint">{t("Новых сигналов нет.")}</p>}
           <ul className="list">
             {queue.map((f) => {
               const d = myDispatch.get(f.id);
@@ -97,9 +98,9 @@ export function ConsolePage() {
                     {d && <Sla dispatch={d} now={now} />}
                     <span className="bar" style={{ background: CATEGORY_COLORS[f.properties.category] }} />
                     <span className="grow">
-                      <strong>{f.properties.title || f.properties.category_label}</strong>
+                      <strong>{f.properties.title || categoryName(f.properties)}</strong>
                       <span className="meta">
-                        <span>{f.properties.status_label}</span>
+                        <span>{statusName(f.properties)}</span>
                         <span>{timeAgo(f.properties.occurred_at)}</span>
                       </span>
                     </span>
@@ -117,29 +118,31 @@ export function ConsolePage() {
         {selected && (
           <section className="sheet">
             <div className="row between">
-              <h2 className="grow">{selected.properties.title || selected.properties.category_label}</h2>
-              <button onClick={() => setSelectedId(null)}>Свернуть</button>
+              <h2 className="grow">{selected.properties.title || categoryName(selected.properties)}</h2>
+              <button onClick={() => setSelectedId(null)}>{t("Свернуть")}</button>
             </div>
-            <p>{selected.properties.description || "Без описания"}</p>
+            <p>{selected.properties.description || t("Без описания")}</p>
             <Photos key={selected.id} incidentId={selected.id} version={selected.properties.updated_at} />
             <div className="meta">
-              <span>{selected.properties.category_label}</span>
-              <span>{selected.properties.status_label}</span>
-              <span>Сообщений: {selected.properties.report_count}</span>
-              <span>Уверенность: {Math.round(selected.properties.confidence * 100)}%</span>
+              <span>{categoryName(selected.properties)}</span>
+              <span>{statusName(selected.properties)}</span>
+              <span>{t("Сообщений: {n}", { n: selected.properties.report_count })}</span>
+              <span>{t("Уверенность: {n}%", { n: Math.round(selected.properties.confidence * 100) })}</span>
               <span>
-                Точное место: {selected.geometry.coordinates[1].toFixed(5)}, {selected.geometry.coordinates[0].toFixed(5)}
+                {t("Точное место: {place}", {
+                  place: `${selected.geometry.coordinates[1].toFixed(5)}, ${selected.geometry.coordinates[0].toFixed(5)}`,
+                })}
               </span>
             </div>
             <div className="row">
               {!myDispatch.get(selected.id)?.ack_at && (
                 <button className="primary" onClick={() => act(selected.id, "ack")}>
-                  Принять сигнал
+                  {t("Принять сигнал")}
                 </button>
               )}
               {STATUS_ACTIONS.map(([status, label]) => (
                 <button key={status} disabled={selected.properties.status === status} onClick={() => act(selected.id, status)}>
-                  {label}
+                  {t(label)}
                 </button>
               ))}
             </div>
@@ -181,7 +184,7 @@ function Photos({ incidentId, version }: { incidentId: string; version: string }
     <div className="photos">
       {urls.map((url, i) => (
         <a key={url} href={url} target="_blank" rel="noreferrer">
-          <img src={url} alt={`Фото ${i + 1}`} />
+          <img src={url} alt={t("Фото {n}", { n: i + 1 })} />
         </a>
       ))}
     </div>
@@ -198,14 +201,14 @@ function Stat({ label, value, danger }: { label: string; value: number; danger?:
 }
 
 function Sla({ dispatch, now }: { dispatch: Dispatch; now: number }) {
-  if (dispatch.ack_at) return <span className="timer done">принят</span>;
-  if (dispatch.closed_at) return <span className="timer done">закрыт</span>;
+  if (dispatch.ack_at) return <span className="timer done">{t("принят")}</span>;
+  if (dispatch.closed_at) return <span className="timer done">{t("закрыт")}</span>;
   if (!dispatch.sla_deadline) return null;
   const left = Math.round((new Date(dispatch.sla_deadline).getTime() - now) / 1000);
   return (
     <span className={left < 0 ? "timer late" : "timer wait"}>
       {formatDuration(Math.abs(left))}
-      <small>{left < 0 ? "просрочен" : "осталось"}</small>
+      <small>{left < 0 ? t("просрочен") : t("осталось")}</small>
     </span>
   );
 }

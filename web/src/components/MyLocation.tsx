@@ -2,6 +2,8 @@ import L from "leaflet";
 import { useEffect, useRef, useState } from "react";
 import { Circle, CircleMarker, useMap } from "react-leaflet";
 
+import { t } from "../i18n";
+
 interface Position {
   lat: number;
   lon: number;
@@ -62,15 +64,15 @@ export function MyLocation() {
   return (
     <>
       <div ref={button} className="locate">
-        <button onClick={locate} aria-label="Показать, где я" title="Показать, где я">
+        <button onClick={locate} aria-label={t("Показать, где я")} title={t("Показать, где я")}>
           ◎
         </button>
         <span role="status">
           {failed
-            ? "Геолокация недоступна"
+            ? t("Геолокация недоступна")
             : position
-              ? `точность ±${Math.round(position.accuracy)} м`
-              : watching && "ищем вас…"}
+              ? t("точность ±{n} м", { n: Math.round(position.accuracy) })
+              : watching && t("ищем вас…")}
         </span>
       </div>
       {position && (

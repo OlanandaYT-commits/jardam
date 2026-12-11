@@ -3,21 +3,28 @@ import 'package:flutter/material.dart';
 import '../models.dart';
 import '../sos.dart';
 import 'emergency.dart';
+import '../i18n.dart';
 
-const _problems = {
-  SosProblem.location: ('Не получилось узнать, где вы', 'Разрешите доступ к геолокации или отметьте место сами.'),
-  SosProblem.send: ('Сигнал не отправлен', 'Нет связи или ошибка сервера. Позвоните службам.'),
-  SosProblem.limit: ('Слишком много сигналов подряд', 'Подождите минуту.'),
-  SosProblem.nobody: ('Сигнал записан, но служб рядом нет', 'Ни одна служба не подключена. Позвоните сами.'),
+(String, String) _problemText(SosProblem problem) => switch (problem) {
+  SosProblem.location => (
+    tr('Не получилось узнать, где вы'),
+    tr('Разрешите доступ к геолокации или отметьте место сами.'),
+  ),
+  SosProblem.send => (tr('Сигнал не отправлен'), tr('Нет связи или ошибка сервера. Позвоните службам.')),
+  SosProblem.limit => (tr('Слишком много сигналов подряд'), tr('Подождите минуту.')),
+  SosProblem.nobody => (tr('Сигнал записан, но служб рядом нет'), tr('Ни одна служба не подключена. Позвоните сами.')),
 };
 
 (String, String) _signalText(SosSignal signal) {
   final by = signal.acceptedBy;
   return switch (signal.state) {
-    'sent' => ('Сигнал отправлен', 'Ждём, пока оператор его примет.'),
-    'accepted' => ('Сигнал принят', by != null ? '$by: оператор видит ваш сигнал.' : 'Оператор видит ваш сигнал.'),
-    'in_progress' => ('Службы работают по вашему сигналу', by ?? ''),
-    _ => ('Вызов закрыт', 'Если помощь ещё нужна, звоните 112 или отправьте SOS снова.'),
+    'sent' => (tr('Сигнал отправлен'), tr('Ждём, пока оператор его примет.')),
+    'accepted' => (
+      tr('Сигнал принят'),
+      by != null ? tr('{name}: оператор видит ваш сигнал.', {'name': by}) : tr('Оператор видит ваш сигнал.'),
+    ),
+    'in_progress' => (tr('Службы работают по вашему сигналу'), by ?? ''),
+    _ => (tr('Вызов закрыт'), tr('Если помощь ещё нужна, звоните 112 или отправьте SOS снова.')),
   };
 }
 
@@ -40,9 +47,9 @@ class SosCard extends StatelessWidget {
     if (signal == null && step == null && problem == null) return const SizedBox.shrink();
 
     final (title, text) = switch (step) {
-      SosStep.locating => ('Определяем, где вы…', 'Разрешите доступ к геолокации, если телефон спросит.'),
-      SosStep.sending => ('Отправляем сигнал…', ''),
-      null => problem != null ? _problems[problem]! : _signalText(signal!),
+      SosStep.locating => (tr('Определяем, где вы…'), tr('Разрешите доступ к геолокации, если телефон спросит.')),
+      SosStep.sending => (tr('Отправляем сигнал…'), ''),
+      null => problem != null ? _problemText(problem) : _signalText(signal!),
     };
     final scheme = Theme.of(context).colorScheme;
     final accepted = signal?.state == 'accepted' || signal?.state == 'in_progress';
@@ -63,7 +70,7 @@ class SosCard extends StatelessWidget {
             Semantics(liveRegion: true, child: Text(title, style: Theme.of(context).textTheme.titleMedium)),
             if (text.isNotEmpty) Text(text),
             if (step != null) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator()),
-            if (offline) const Text('Нет связи: статус мог измениться.'),
+            if (offline) Text(tr('Нет связи: статус мог измениться.')),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -71,12 +78,11 @@ class SosCard extends StatelessWidget {
               children: [
                 if (!closed) const Call112Button(),
                 if (problem == SosProblem.location || step == SosStep.locating)
-                  FilledButton.tonal(onPressed: onPickOnMap, child: const Text('Отметить на карте')),
-                if (problem == SosProblem.send)
-                  FilledButton.tonal(onPressed: sos.retry, child: const Text('Повторить')),
+                  FilledButton.tonal(onPressed: onPickOnMap, child: Text(tr('Отметить на карте'))),
+                if (problem == SosProblem.send) FilledButton.tonal(onPressed: sos.retry, child: Text(tr('Повторить'))),
                 if (problem != null || step == SosStep.locating)
-                  TextButton(onPressed: sos.cancel, child: Text(problem != null ? 'Закрыть' : 'Отмена')),
-                if (closed) TextButton(onPressed: sos.dismiss, child: const Text('Понятно')),
+                  TextButton(onPressed: sos.cancel, child: Text(problem != null ? tr('Закрыть') : tr('Отмена'))),
+                if (closed) TextButton(onPressed: sos.dismiss, child: Text(tr('Понятно'))),
               ],
             ),
             if (problem != null || offline) ...[const SizedBox(height: 8), const EmergencyNumbers()],

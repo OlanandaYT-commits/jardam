@@ -6,7 +6,8 @@ import type { FeatureCollection, IncidentFeature } from "../api/types";
 import { useAuth } from "../auth";
 import { type AlertArea, IncidentMap } from "../components/IncidentMap";
 import { SosButton, SosCard, useSos } from "../components/Sos";
-import { CATEGORIES, CATEGORY_COLORS, EMERGENCY_NUMBERS, timeAgo } from "../labels";
+import { t, type TextKey } from "../i18n";
+import { CATEGORIES, CATEGORY_COLORS, categoryName, EMERGENCY_NUMBERS, statusName, timeAgo } from "../labels";
 import { usePolling } from "../usePolling";
 
 type Alert = components["schemas"]["Alert"];
@@ -20,7 +21,7 @@ export function MapPage({ onLogin }: { onLogin: () => void }) {
   const [bbox, setBbox] = useState<string | null>(null);
   const [categories, setCategories] = useState<string[]>([]);
   const [draft, setDraft] = useState<{ lat: number; lon: number } | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<TextKey | null>(null);
   const [picking, setPicking] = useState<"report" | "sos" | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const citizen = !user || user.role === "citizen"; // службам SOS ни к чему
@@ -57,41 +58,41 @@ export function MapPage({ onLogin }: { onLogin: () => void }) {
   return (
     <div className="layout">
       <aside className="sidebar">
-        <nav className="numbers" aria-label="Экстренные телефоны">
+        <nav className="numbers" aria-label={t("Экстренные телефоны")}>
           {EMERGENCY_NUMBERS.map(([number, label]) => (
             <a key={number} href={`tel:${number}`}>
               <b>{number}</b>
-              <span>{label}</span>
+              <span>{t(label)}</span>
             </a>
           ))}
         </nav>
 
         <section>
-          <h1>Что происходит в Бишкеке</h1>
-          <p className="hint">Точки показаны примерно: точный адрес видят только службы.</p>
+          <h1>{t("Что происходит в Бишкеке")}</h1>
+          <p className="hint">{t("Точки показаны примерно: точный адрес видят только службы.")}</p>
         </section>
 
-        <div className="chips" role="group" aria-label="Показать категории">
+        <div className="chips" role="group" aria-label={t("Показать категории")}>
           {CATEGORIES.map(([value, label]) => (
             <button key={value} className="chip" aria-pressed={categories.includes(value)} onClick={() => toggle(value)}>
               <span className="dot" style={{ background: CATEGORY_COLORS[value] }} />
-              {label}
+              {t(label)}
             </button>
           ))}
         </div>
 
         <section>
-          <h2>{loaded ? `События на карте: ${incidents.length}` : "Загружаем события…"}</h2>
-          {loaded && incidents.length === 0 && <p className="hint">Здесь тихо. Отодвиньте карту или снимите фильтр.</p>}
+          <h2>{loaded ? t("События на карте: {n}", { n: incidents.length }) : t("Загружаем события…")}</h2>
+          {loaded && incidents.length === 0 && <p className="hint">{t("Здесь тихо. Отодвиньте карту или снимите фильтр.")}</p>}
           <ul className="list">
             {incidents.map((f) => (
               <li key={f.id} className={f.id === selectedId ? "selected" : ""}>
                 <button onClick={() => setSelectedId(f.id)}>
                   <span className="bar" style={{ background: CATEGORY_COLORS[f.properties.category] }} />
                   <span>
-                    <strong>{f.properties.title || f.properties.category_label}</strong>
+                    <strong>{f.properties.title || categoryName(f.properties)}</strong>
                     <span className="meta">
-                      <span>{f.properties.status_label}</span>
+                      <span>{statusName(f.properties)}</span>
                       <span>{timeAgo(f.properties.occurred_at)}</span>
                     </span>
                   </span>
@@ -137,13 +138,13 @@ export function MapPage({ onLogin }: { onLogin: () => void }) {
           <div className="actions">
             {message && (
               <button className="toast" onClick={() => setMessage(null)}>
-                {message}
+                {t(message)}
               </button>
             )}
             {picking ? (
               <div className="prompt">
-                {picking === "sos" ? "Нажмите на карту, где вы" : "Нажмите на карту, где это случилось"}
-                <button onClick={() => setPicking(null)}>Отмена</button>
+                {picking === "sos" ? t("Нажмите на карту, где вы") : t("Нажмите на карту, где это случилось")}
+                <button onClick={() => setPicking(null)}>{t("Отмена")}</button>
               </div>
             ) : (
               <>
@@ -160,7 +161,7 @@ export function MapPage({ onLogin }: { onLogin: () => void }) {
                 <div className="actions-row">
                   {citizen && !sos.active && !sos.step && <SosButton onFire={sos.start} />}
                   <button className="report" onClick={() => (user ? setPicking("report") : onLogin())}>
-                    {user ? "Сообщить о происшествии" : "Войти и сообщить"}
+                    {user ? t("Сообщить о происшествии") : t("Войти и сообщить")}
                   </button>
                 </div>
               </>
@@ -189,7 +190,7 @@ function ReportForm({
   onCancel,
 }: {
   point: { lat: number; lon: number };
-  onDone: (message: string) => void;
+  onDone: (message: TextKey) => void;
   onCancel: () => void;
 }) {
   const [category, setCategory] = useState("fire");
@@ -224,35 +225,35 @@ function ReportForm({
       if (result.response.ok) return onDone("Спасибо! Сообщение передано службам.");
       // Форму не закрываем: текст и фото не должны пропасть
       const problem = (result.error as { photo?: string[] } | undefined)?.photo?.[0];
-      setError(problem ?? "Не удалось отправить сообщение");
+      setError(problem ?? t("Не удалось отправить сообщение"));
     } catch {
-      setError("Не удалось отправить сообщение. Проверьте связь");
+      setError(t("Не удалось отправить сообщение. Проверьте связь"));
     }
     setBusy(false);
   };
 
   return (
     <section className="sheet">
-      <h2>Сообщить о происшествии</h2>
+      <h2>{t("Сообщить о происшествии")}</h2>
       <p className="hint">
-        Место: {point.lat.toFixed(5)}, {point.lon.toFixed(5)}
+        {t("Место: {place}", { place: `${point.lat.toFixed(5)}, ${point.lon.toFixed(5)}` })}
       </p>
       <label>
-        Что случилось
+        {t("Что случилось")}
         <select value={category} onChange={(e) => setCategory(e.target.value)}>
           {CATEGORIES.map(([value, label]) => (
             <option key={value} value={value}>
-              {label}
+              {t(label)}
             </option>
           ))}
         </select>
       </label>
       <label>
-        Подробности
+        {t("Подробности")}
         <textarea value={description} onChange={(e) => setDescription(e.target.value)} />
       </label>
       <label>
-        Фото (по желанию)
+        {t("Фото (по желанию)")}
         <input
           type="file"
           accept="image/jpeg,image/png,image/webp"
@@ -262,8 +263,8 @@ function ReportForm({
           }}
         />
       </label>
-      {preview && <img className="photo-preview" src={preview} alt="Выбранное фото" />}
-      {photo && <p className="hint">Фото увидят только службы.</p>}
+      {preview && <img className="photo-preview" src={preview} alt={t("Выбранное фото")} />}
+      {photo && <p className="hint">{t("Фото увидят только службы.")}</p>}
       {error && (
         <p className="error" role="alert">
           {error}
@@ -271,9 +272,9 @@ function ReportForm({
       )}
       <div className="row">
         <button className="primary" disabled={busy} onClick={submit}>
-          Отправить
+          {t("Отправить")}
         </button>
-        <button onClick={onCancel}>Отмена</button>
+        <button onClick={onCancel}>{t("Отмена")}</button>
       </div>
     </section>
   );

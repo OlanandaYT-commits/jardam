@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../i18n.dart';
 
 const sosHoldDuration = Duration(seconds: 2);
 
@@ -48,7 +49,7 @@ class _SosButtonState extends State<SosButton> with SingleTickerProviderStateMix
     if (hint) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('Удерживайте кнопку SOS 2 секунды')));
+        ..showSnackBar(SnackBar(content: Text(tr('Удерживайте кнопку SOS 2 секунды'))));
     }
   }
 
@@ -68,7 +69,7 @@ class _SosButtonState extends State<SosButton> with SingleTickerProviderStateMix
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'SOS: удерживайте две секунды, чтобы отправить сигнал службам',
+      label: tr('SOS: удерживайте две секунды, чтобы отправить сигнал службам'),
       onLongPress: widget.onFire,
       excludeSemantics: true,
       child: Listener(
@@ -110,7 +111,7 @@ class _SosButtonState extends State<SosButton> with SingleTickerProviderStateMix
                         style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
                       ),
                       Text(
-                        _hold.value > 0 ? 'держите' : 'держать 2 с',
+                        _hold.value > 0 ? tr('держите') : tr('держать 2 с'),
                         textScaler: TextScaler.noScaling,
                         style: const TextStyle(color: Colors.white, fontSize: 10),
                       ),
