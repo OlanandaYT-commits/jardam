@@ -5,6 +5,7 @@ from rest_framework.test import APIClient
 
 from accounts.models import User
 from agencies.models import Agency, Dispatch
+from agencies.routing import CATEGORY_AGENCIES, SLA_MINUTES
 from audit.models import AuditLog
 from incidents.models import Incident
 
@@ -168,3 +169,16 @@ class DispatchFlowTests(TestCase):
     def test_citizen_cannot_use_agency_endpoints(self):
         self.client.force_authenticate(self.citizen)
         self.assertEqual(self.client.get("/api/v1/agency/incidents/").status_code, 403)
+
+
+class CategoryRoutingTests(TestCase):
+    def test_no_hurricanes_in_the_mountains(self):
+        self.assertNotIn("storm", Incident.Category.values)
+        for code in ("quake", "mudflow", "gas_leak"):
+            self.assertIn(code, Incident.Category.values)
+
+    def test_every_category_has_sla_and_service(self):
+        for category in Incident.Category.values:
+            self.assertIn(category, SLA_MINUTES)
+            if category != Incident.Category.SOS:  # SOS рассылает свой обработчик
+                self.assertTrue(CATEGORY_AGENCIES.get(category), category)

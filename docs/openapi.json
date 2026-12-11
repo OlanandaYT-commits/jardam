@@ -93,6 +93,115 @@
                 }
             }
         },
+        "/api/v1/agency/alerts/": {
+            "get": {
+                "operationId": "agency_alerts_list",
+                "description": "Объявления на пульте: действующие и запланированные.",
+                "tags": [
+                    "v1"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/AgencyAlert"
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            },
+            "post": {
+                "operationId": "agency_alerts_create",
+                "description": "Объявления на пульте: действующие и запланированные.",
+                "tags": [
+                    "v1"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AlertCreate"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AlertCreate"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AlertCreate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AgencyAlert"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/agency/alerts/{id}/end/": {
+            "post": {
+                "operationId": "agency_alerts_end",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "v1"
+                ],
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AgencyAlert"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/v1/agency/dispatches/": {
             "get": {
                 "operationId": "v1_agency_dispatches_list",
@@ -1193,6 +1302,77 @@
                     "type_label"
                 ]
             },
+            "AgencyAlert": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "readOnly": true
+                    },
+                    "source": {
+                        "type": "string",
+                        "maxLength": 100
+                    },
+                    "external_id": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 100
+                    },
+                    "category": {
+                        "$ref": "#/components/schemas/AlertKindEnum"
+                    },
+                    "category_label": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "severity": {
+                        "type": "integer",
+                        "maximum": 32767,
+                        "minimum": 0
+                    },
+                    "headline": {
+                        "type": "string",
+                        "maxLength": 200
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "district": {
+                        "type": "string",
+                        "maxLength": 100
+                    },
+                    "area": {
+                        "type": "object",
+                        "additionalProperties": {},
+                        "nullable": true,
+                        "readOnly": true,
+                        "description": "GeoJSON Polygon, MultiPolygon или null (на весь город)"
+                    },
+                    "starts_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "ends_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "can_end": {
+                        "type": "boolean",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "area",
+                    "can_end",
+                    "category",
+                    "category_label",
+                    "headline",
+                    "id",
+                    "starts_at"
+                ]
+            },
             "Alert": {
                 "type": "object",
                 "properties": {
@@ -1211,7 +1391,11 @@
                         "maxLength": 100
                     },
                     "category": {
-                        "$ref": "#/components/schemas/CategoryEnum"
+                        "$ref": "#/components/schemas/AlertKindEnum"
+                    },
+                    "category_label": {
+                        "type": "string",
+                        "readOnly": true
                     },
                     "severity": {
                         "type": "integer",
@@ -1225,12 +1409,16 @@
                     "description": {
                         "type": "string"
                     },
+                    "district": {
+                        "type": "string",
+                        "maxLength": 100
+                    },
                     "area": {
                         "type": "object",
                         "additionalProperties": {},
                         "nullable": true,
                         "readOnly": true,
-                        "description": "GeoJSON Polygon или null (на весь город)"
+                        "description": "GeoJSON Polygon, MultiPolygon или null (на весь город)"
                     },
                     "starts_at": {
                         "type": "string",
@@ -1245,10 +1433,66 @@
                 "required": [
                     "area",
                     "category",
+                    "category_label",
                     "headline",
                     "id",
                     "starts_at"
                 ]
+            },
+            "AlertCreate": {
+                "type": "object",
+                "properties": {
+                    "category": {
+                        "$ref": "#/components/schemas/AlertKindEnum"
+                    },
+                    "severity": {
+                        "type": "integer",
+                        "maximum": 3,
+                        "minimum": 1,
+                        "default": 2
+                    },
+                    "headline": {
+                        "type": "string",
+                        "maxLength": 200
+                    },
+                    "description": {
+                        "type": "string",
+                        "default": "",
+                        "maxLength": 2000
+                    },
+                    "district": {
+                        "type": "string",
+                        "default": "",
+                        "description": "Пусто — на весь город",
+                        "maxLength": 100
+                    },
+                    "ends_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "category",
+                    "ends_at",
+                    "headline"
+                ]
+            },
+            "AlertKindEnum": {
+                "enum": [
+                    "earthquake",
+                    "frost",
+                    "heat",
+                    "snow_ice",
+                    "mudflow",
+                    "avalanche",
+                    "smog",
+                    "wind",
+                    "outage",
+                    "flood",
+                    "other"
+                ],
+                "type": "string",
+                "description": "* `earthquake` - Подземные толчки\n* `frost` - Сильный мороз\n* `heat` - Сильная жара\n* `snow_ice` - Снегопад и гололёд\n* `mudflow` - Сель и оползни\n* `avalanche` - Лавинная опасность\n* `smog` - Загрязнение воздуха\n* `wind` - Сильный ветер\n* `outage` - Отключение света, газа или воды\n* `flood` - Паводок\n* `other` - Другое"
             },
             "AuditLog": {
                 "type": "object",
@@ -1298,7 +1542,9 @@
                     "fire",
                     "flood",
                     "accident",
-                    "storm",
+                    "quake",
+                    "mudflow",
+                    "gas_leak",
                     "medical",
                     "crime_violent",
                     "crime_property",
@@ -1306,7 +1552,7 @@
                     "other"
                 ],
                 "type": "string",
-                "description": "* `fire` - Пожар\n* `flood` - Подтопление\n* `accident` - ДТП\n* `storm` - Ураган\n* `medical` - Медицина\n* `crime_violent` - Насильственное преступление\n* `crime_property` - Имущественное преступление\n* `sos` - SOS\n* `other` - Другое"
+                "description": "* `fire` - Пожар\n* `flood` - Подтопление\n* `accident` - ДТП\n* `quake` - Разрушения после толчков\n* `mudflow` - Сель или оползень\n* `gas_leak` - Утечка газа\n* `medical` - Медицина\n* `crime_violent` - Насильственное преступление\n* `crime_property` - Имущественное преступление\n* `sos` - SOS\n* `other` - Другое"
             },
             "Dispatch": {
                 "type": "object",

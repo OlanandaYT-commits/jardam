@@ -3,7 +3,7 @@
 from datetime import timedelta
 
 from django.conf import settings
-from django.contrib.gis.geos import Point, Polygon
+from django.contrib.gis.geos import Point
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
@@ -146,19 +146,16 @@ class Command(BaseCommand):
             ensure_dispatches(incident)
 
         if not Alert.objects.exists():
-            alert = Alert.objects.create(
+            Alert.objects.create(
                 source="МЧС КР (демо)",
                 external_id="demo-alert-1",
-                category=Incident.Category.STORM,
+                category=Alert.Kind.FROST,
                 severity=3,
-                headline="Штормовое предупреждение до вечера",
-                description="Ожидается усиление ветра до 25 м/с.",
-                area=Polygon.from_bbox((74.45, 42.78, 74.75, 42.95)),
+                headline="Сильный мороз до −25 °C",
+                description="Ночью и утром сильный мороз. Не оставляйте обогреватели без присмотра.",
                 starts_at=timezone.now() - timedelta(hours=1),
                 ends_at=timezone.now() + timedelta(hours=8),
             )
-            alert.area.srid = 4326
-            alert.save(update_fields=["area"])
 
         Subscription.objects.get_or_create(
             user=citizen,
