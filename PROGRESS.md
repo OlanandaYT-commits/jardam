@@ -12,7 +12,7 @@
 - Веб: регистрация, карта с «где я», фото, SOS, пульт служб.
 - Мобилка: живой API, вход жителей, карта, «Сообщить», SOS удержанием.
 - Автопроверка `scripts/check.sh`, хук перед отправкой и прогон сценария показа `scripts/demo-smoke.py`.
-- Живой сайт на Render: <https://jardam-r8nu.onrender.com> (обновляется только из `infra/render`).
+- Живой сайт на Render: <https://jardam-r8nu.onrender.com> (собирается из `main`, Auto-Deploy).
 
 ## Осталось до демо
 
