@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models.dart';
+import '../i18n.dart';
 
 const maxAlertBanners = 2;
 
@@ -55,7 +56,10 @@ class AlertBanners extends StatelessWidget {
         if (hidden > 0)
           Align(
             alignment: Alignment.centerLeft,
-            child: FilledButton.tonal(onPressed: () => _open(context, alerts), child: Text('ещё $hidden')),
+            child: FilledButton.tonal(
+              onPressed: () => _open(context, alerts),
+              child: Text(tr('ещё {n}', {'n': hidden})),
+            ),
           ),
       ],
     );

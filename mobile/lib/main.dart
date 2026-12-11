@@ -1,14 +1,17 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'api.dart';
 import 'screens/login_screen.dart';
 import 'screens/map_screen.dart';
 import 'widgets/emergency.dart';
+import 'i18n.dart';
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  final binding = WidgetsFlutterBinding.ensureInitialized();
+  await loadLang(binding.platformDispatcher.locale.languageCode);
   final api = Api();
   await api.loadTokens();
   // Будим сервер сразу, пока человек смотрит на экран.
@@ -16,24 +19,55 @@ Future<void> main() async {
   runApp(JardamApp(api: api));
 }
 
-class JardamApp extends StatelessWidget {
+class JardamApp extends StatefulWidget {
   const JardamApp({super.key, required this.api});
 
   final Api api;
 
+  @override
+  State<JardamApp> createState() => _JardamAppState();
+}
+
+class _JardamAppState extends State<JardamApp> {
   static ThemeData _theme(Brightness brightness) => ThemeData(
     colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFC2255C), brightness: brightness),
     useMaterial3: true,
   );
 
   @override
+  void initState() {
+    super.initState();
+    lang.addListener(_onLanguageChange);
+  }
+
+  @override
+  void dispose() {
+    lang.removeListener(_onLanguageChange);
+    super.dispose();
+  }
+
+  /// Перерисовать всё, включая const-виджеты, не теряя состояние (карта, SOS, формы).
+  void _onLanguageChange() {
+    void rebuild(Element element) {
+      element.markNeedsBuild();
+      element.visitChildren(rebuild);
+    }
+
+    setState(() {});
+    (context as Element).visitChildren(rebuild);
+  }
+
+  @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      locale: Locale(lang.value),
+      supportedLocales: [for (final code in languages.keys) Locale(code)],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       title: 'Jardam',
       debugShowCheckedModeBanner: false,
       theme: _theme(Brightness.light),
       darkTheme: _theme(Brightness.dark),
-      home: AuthGate(api: api),
+      home: AuthGate(api: widget.api),
     );
   }
 }
@@ -92,16 +126,17 @@ class _AuthGateState extends State<AuthGate> {
         child: ListView(
           padding: const EdgeInsets.all(24),
           children: [
-            const SizedBox(height: 48),
+            const Align(alignment: Alignment.centerRight, child: LanguageButton()),
+            const SizedBox(height: 8),
             if (_checkError == null) ...[
               const Center(child: CircularProgressIndicator()),
               const SizedBox(height: 16),
-              const Text('Проверяем вход…', textAlign: TextAlign.center),
+              Text(tr('Проверяем вход…'), textAlign: TextAlign.center),
             ] else ...[
-              Text(_checkError!, textAlign: TextAlign.center),
+              Text(tr(_checkError!), textAlign: TextAlign.center),
               const SizedBox(height: 16),
-              FilledButton(onPressed: _checkSession, child: const Text('Повторить')),
-              TextButton(onPressed: () => api.logout(), child: const Text('Выйти')),
+              FilledButton(onPressed: _checkSession, child: Text(tr('Повторить'))),
+              TextButton(onPressed: () => api.logout(), child: Text(tr('Выйти'))),
             ],
             const SizedBox(height: 16),
             WakingNotice(waking: api.waking),

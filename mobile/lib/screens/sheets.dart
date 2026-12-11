@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart';
 import '../api.dart';
 import '../categories.dart';
 import '../models.dart';
+import '../i18n.dart';
 
 class IncidentSheet extends StatelessWidget {
   const IncidentSheet({super.key, required this.incident, required this.onConfirm});
@@ -16,7 +17,7 @@ class IncidentSheet extends StatelessWidget {
     final category = categoryOf(incident.category);
     // Незнакомую приложению категорию называем так, как назвал сервер.
     final label = category.value == incident.category || incident.categoryLabel.isEmpty
-        ? category.label
+        ? tr(category.label)
         : incident.categoryLabel;
     final small = Theme.of(context).textTheme.bodySmall;
     return SafeArea(
@@ -42,18 +43,18 @@ class IncidentSheet extends StatelessWidget {
             if (incident.description.isNotEmpty) Text(incident.description),
             const SizedBox(height: 8),
             Text(
-              '$label · ${incident.statusLabel} · ${timeAgo(incident.occurredAt)} · '
-              'сообщений: ${incident.reportCount}',
+              '$label · ${statusName(incident.status, incident.statusLabel)} · ${timeAgo(incident.occurredAt)} · '
+              '${tr('сообщений: {n}', {'n': incident.reportCount})}',
               style: small,
             ),
-            Text('Место показано примерно (±${incident.circleRadiusM.round()} м)', style: small),
+            Text(tr('Место показано примерно (±{n} м)', {'n': incident.circleRadiusM.round()}), style: small),
             const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
                 onPressed: onConfirm,
                 icon: const Icon(Icons.visibility),
-                label: const Text('Я тоже это вижу'),
+                label: Text(tr('Я тоже это вижу')),
               ),
             ),
           ],
@@ -118,9 +119,9 @@ class _ReportSheetState extends State<ReportSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Что случилось?', style: Theme.of(context).textTheme.titleLarge),
+          Text(tr('Что случилось?'), style: Theme.of(context).textTheme.titleLarge),
           Text(
-            widget.usesGps ? 'Место: ваша геопозиция' : 'Место: центр карты (геопозиция недоступна)',
+            widget.usesGps ? tr('Место: ваша геопозиция') : tr('Место: центр карты (геопозиция недоступна)'),
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 12),
@@ -131,7 +132,7 @@ class _ReportSheetState extends State<ReportSheet> {
               for (final c in categories)
                 ChoiceChip(
                   avatar: Icon(c.icon, size: 18, color: c.color),
-                  label: Text(c.label),
+                  label: Text(tr(c.label)),
                   selected: _category == c.value,
                   onSelected: (_) => setState(() => _category = c.value),
                 ),
@@ -141,17 +142,17 @@ class _ReportSheetState extends State<ReportSheet> {
           TextField(
             controller: _description,
             maxLines: 3,
-            decoration: const InputDecoration(hintText: 'Описание (необязательно)', border: OutlineInputBorder()),
+            decoration: InputDecoration(hintText: tr('Описание (необязательно)'), border: const OutlineInputBorder()),
           ),
           if (_error != null) ...[
             const SizedBox(height: 8),
-            Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+            Text(tr(_error!), style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ],
           if (_busy) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator()),
           const SizedBox(height: 16),
           SizedBox(
             width: double.infinity,
-            child: FilledButton(onPressed: _busy ? null : _send, child: const Text('Отправить')),
+            child: FilledButton(onPressed: _busy ? null : _send, child: Text(tr('Отправить'))),
           ),
         ],
       ),

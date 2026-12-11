@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'i18n.dart';
 
 class Category {
   const Category(this.value, this.label, this.color, this.icon);
@@ -21,13 +22,23 @@ const categories = [
   Category('other', 'Другое', Color(0xFF868E96), Icons.report),
 ];
 
+/// Сервер называет статус по-русски, поэтому переводим по коду.
+String statusName(String status, String fromServer) => switch (status) {
+  'new' => tr('Новое'),
+  'verified' => tr('Подтверждено'),
+  'in_progress' => tr('В работе'),
+  'resolved' => tr('Закрыто'),
+  'false_alarm' => tr('Ложный вызов'),
+  _ => fromServer,
+};
+
 Category categoryOf(String value) => categories.firstWhere((c) => c.value == value, orElse: () => categories.last);
 
 String timeAgo(DateTime t) {
   final m = DateTime.now().difference(t).inMinutes;
-  if (m < 1) return 'только что';
-  if (m < 60) return '$m мин назад';
+  if (m < 1) return tr('только что');
+  if (m < 60) return tr('{n} мин назад', {'n': m});
   final h = m ~/ 60;
-  if (h < 24) return '$h ч назад';
+  if (h < 24) return tr('{n} ч назад', {'n': h});
   return '${t.day.toString().padLeft(2, '0')}.${t.month.toString().padLeft(2, '0')}';
 }

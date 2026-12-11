@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../i18n.dart';
 
 /// Как EMERGENCY_NUMBERS в web/src/labels.ts.
 const emergencyNumbers = [('101', 'пожарные'), ('102', 'милиция'), ('103', 'скорая'), ('112', 'спасатели')];
@@ -11,7 +12,9 @@ Future<void> callNumber(BuildContext context, String number) async {
     opened = await launchUrl(Uri(scheme: 'tel', path: number));
   } catch (_) {}
   if (!opened) {
-    messenger.showSnackBar(SnackBar(content: Text('Не удалось открыть телефон. Наберите $number')));
+    messenger.showSnackBar(
+      SnackBar(content: Text(tr('Не удалось открыть телефон. Наберите {number}', {'number': number}))),
+    );
   }
 }
 
@@ -22,7 +25,7 @@ class Call112Button extends StatelessWidget {
   Widget build(BuildContext context) => FilledButton.icon(
     onPressed: () => callNumber(context, '112'),
     icon: const Icon(Icons.call),
-    label: const Text('Позвонить 112'),
+    label: Text(tr('Позвонить 112')),
   );
 }
 
@@ -35,7 +38,7 @@ class EmergencyNumbers extends StatelessWidget {
     runSpacing: 4,
     children: [
       for (final (number, label) in emergencyNumbers)
-        OutlinedButton(onPressed: () => callNumber(context, number), child: Text('$number $label')),
+        OutlinedButton(onPressed: () => callNumber(context, number), child: Text('$number ${tr(label)}')),
     ],
   );
 }
@@ -50,12 +53,12 @@ class WakingNotice extends StatelessWidget {
   Widget build(BuildContext context) => ValueListenableBuilder<bool>(
     valueListenable: waking,
     builder: (context, value, _) => value
-        ? const Card(
+        ? Card(
             child: ListTile(
               dense: true,
-              leading: SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)),
-              title: Text('Сервер просыпается…'),
-              subtitle: Text('Обычно это занимает около минуты'),
+              leading: const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+              title: Text(tr('Сервер просыпается…')),
+              subtitle: Text(tr('Обычно это занимает около минуты')),
             ),
           )
         : const SizedBox.shrink(),
