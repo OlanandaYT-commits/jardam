@@ -1,8 +1,8 @@
-import L from "leaflet";
 import { useEffect, useRef, useState } from "react";
 import { Circle, CircleMarker, useMap } from "react-leaflet";
 
 import { t } from "../i18n";
+import { Icon } from "../icons";
 
 interface Position {
   lat: number;
@@ -13,16 +13,10 @@ interface Position {
 /** «Где я»: точка и круг точности. Положение остаётся в браузере и на сервер не отправляется. */
 export function MyLocation({ onPosition }: { onPosition?: (lat: number, lon: number) => void }) {
   const map = useMap();
-  const button = useRef<HTMLDivElement>(null);
   const [watching, setWatching] = useState(false);
   const [position, setPosition] = useState<Position | null>(null);
   const [failed, setFailed] = useState(false);
   const center = useRef(false); // подвести карту при следующем ответе
-
-  // Клик по кнопке не должен отмечать на карте место происшествия
-  useEffect(() => {
-    if (button.current) L.DomEvent.disableClickPropagation(button.current);
-  }, []);
 
   // Разрешение уже дано — показываем сразу, без нажатия
   useEffect(() => {
@@ -67,9 +61,9 @@ export function MyLocation({ onPosition }: { onPosition?: (lat: number, lon: num
 
   return (
     <>
-      <div ref={button} className="locate">
+      <div className="locate">
         <button onClick={locate} aria-label={t("Показать, где я")} title={t("Показать, где я")}>
-          ◎
+          <Icon name="near_me" />
         </button>
         <span role="status">
           {failed

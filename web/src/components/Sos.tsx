@@ -4,6 +4,7 @@ import { api } from "../api/client";
 import type { components } from "../api/schema";
 import { bestPosition } from "../geolocation";
 import { t, type TextKey } from "../i18n";
+import { Icon } from "../icons";
 import { usePolling } from "../usePolling";
 
 type Signal = components["schemas"]["SOSStatus"];
@@ -176,6 +177,7 @@ export function SosCard({
       <div className="row">
         {!closed && (
           <a className="button primary" href="tel:112">
+            <Icon name="call" size={18} />
             {t("Позвонить 112")}
           </a>
         )}

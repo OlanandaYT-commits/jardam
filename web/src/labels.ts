@@ -1,4 +1,5 @@
 import { dateLocale, t, type TextKey } from "./i18n";
+import type { IconName } from "./icons";
 
 export const CATEGORY_COLORS: Record<string, string> = {
   fire: "#d9480f",
@@ -13,6 +14,22 @@ export const CATEGORY_COLORS: Record<string, string> = {
   sos: "#c2255c",
   other: "#868e96",
 };
+
+// Те же значки, что в mobile/lib/categories.dart
+const CATEGORY_ICONS: Record<string, IconName> = {
+  fire: "local_fire_department",
+  flood: "water",
+  accident: "car_crash",
+  quake: "domain_disabled",
+  mudflow: "landslide",
+  gas_leak: "gas_meter",
+  medical: "medical_services",
+  crime_violent: "local_police",
+  crime_property: "local_police",
+  sos: "sos",
+};
+
+export const categoryIcon = (category: string): IconName => CATEGORY_ICONS[category] ?? "report";
 
 export const CATEGORIES: [string, TextKey][] = [
   ["fire", "Пожар"],

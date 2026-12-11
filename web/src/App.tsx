@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { isOperator, useAuth } from "./auth";
 import { Settings } from "./components/Settings";
 import { t, useLang } from "./i18n";
+import { Icon } from "./icons";
 import { ROLE_LABELS } from "./labels";
 import { ConsolePage } from "./pages/ConsolePage";
 import { LandingPage } from "./pages/LandingPage";
@@ -67,7 +68,10 @@ export function App() {
               <b>{user.agency_name || user.first_name || user.username}</b>
               {ROLE_LABELS[user.role ?? ""] && t(ROLE_LABELS[user.role ?? ""])}
             </span>
-            <button onClick={logout}>{t("Выйти")}</button>
+            <button onClick={logout} aria-label={t("Выйти")} title={t("Выйти")}>
+              <Icon name="logout" size={18} />
+              <span className="wide-only">{t("Выйти")}</span>
+            </button>
           </>
         ) : (
           <button className="primary" onClick={() => go("login")}>
