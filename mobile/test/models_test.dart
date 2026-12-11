@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jardam_mobile/categories.dart';
 import 'package:jardam_mobile/models.dart';
 
 void main() {
@@ -25,7 +28,7 @@ void main() {
     });
     expect(incident.point.latitude, 42.8746);
     expect(incident.point.longitude, 74.6122);
-    expect(incident.displayTitle, 'Пожар');
+    expect(incident.circleRadiusM, 300);
     expect(incident.reportCount, 2);
   });
 
@@ -51,5 +54,30 @@ void main() {
 
     final cityWide = AlertItem.fromJson({'id': '2', 'headline': 'Всем', 'area': null});
     expect(cityWide.area, isNull);
+  });
+
+  test('Круг не меньше 50 м, испорченная запись не прячет остальные', () {
+    Map<String, dynamic> feature(String id, int radius) => {
+      'id': id,
+      'geometry': {
+        'coordinates': [74.6, 42.8],
+      },
+      'properties': {'category': 'fire', 'public_radius_m': radius, 'occurred_at': '2026-12-10T08:00:00+00:00'},
+    };
+    final parsed = parseIncidents([feature('a', 0), 'мусор', feature('b', 120)]);
+    expect(parsed.map((i) => i.circleRadiusM), [50, 120]);
+  });
+
+  test('SosSignal из /sos/mine/', () {
+    final signal = SosSignal.fromJson({'incident_id': 'x', 'state': 'accepted', 'accepted_by': 'МЧС'});
+    expect(signal.isActive, isTrue);
+    expect(SosSignal.fromJson({'incident_id': 'x', 'state': 'closed'}).isActive, isFalse);
+  });
+
+  test('Названия категорий как в web/src/labels.ts', () {
+    final labels = File('../web/src/labels.ts').readAsStringSync();
+    for (final c in categories) {
+      expect(labels, contains('["${c.value}", "${c.label}"]'));
+    }
   });
 }

@@ -9,14 +9,15 @@ class Category {
   final IconData icon;
 }
 
-/// Что гражданин может сообщить. SOS — отдельная кнопка, скрытые категории не показываем.
+/// Что гражданин может сообщить. Названия и цвета как в web/src/labels.ts.
+/// SOS — отдельная кнопка, скрытые категории не показываем.
 const categories = [
   Category('fire', 'Пожар', Color(0xFFD9480F), Icons.local_fire_department),
-  Category('accident', 'ДТП', Color(0xFFF59F00), Icons.car_crash),
   Category('flood', 'Подтопление', Color(0xFF1C7ED6), Icons.water),
+  Category('accident', 'ДТП', Color(0xFFF59F00), Icons.car_crash),
   Category('storm', 'Ураган', Color(0xFF5F3DC4), Icons.storm),
   Category('medical', 'Медицина', Color(0xFFE03131), Icons.medical_services),
-  Category('crime_property', 'Кража / вандализм', Color(0xFF495057), Icons.local_police),
+  Category('crime_property', 'Имущественное преступление', Color(0xFF495057), Icons.local_police),
   Category('other', 'Другое', Color(0xFF868E96), Icons.report),
 ];
 
