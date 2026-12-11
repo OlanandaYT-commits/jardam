@@ -2,6 +2,8 @@
 
 Система оповещения и диспетчеризации: граждане сообщают о происшествиях и жмут SOS, ведомства получают сигналы в пульт и подтверждают их.
 
+Живой сайт: <https://jardam-r8nu.onrender.com>. Веб-разработчику начинать с [`web/README.md`](web/README.md).
+
 ## Структура
 
 | Папка | Что внутри |
@@ -9,14 +11,16 @@
 | `backend/` | Django + DRF + GeoDjango (PostGIS). API под `/api/v1/`. |
 | `web/` | Фронтенд: панель ведомства и публичная карта. |
 | `mobile/` | Мобильное приложение гражданина. |
-| `docs/` | `openapi.json` (контракт API), [`DB.md`](docs/DB.md) (задачи по БД), [`DEMO.md`](docs/DEMO.md) (сценарий показа). |
+| `docs/` | `openapi.json` (контракт API), [`DB.md`](docs/DB.md) (задачи по БД), [`DEMO.md`](docs/DEMO.md) (сценарий показа), [`RENDER.md`](docs/RENDER.md) (живой сайт). |
 
 Правила для людей и ИИ-агентов: [`AGENTS.md`](AGENTS.md).
 
 ## Быстрый старт
 
 ```bash
-docker compose up        # PostGIS + API на http://localhost:8001
+docker compose up -d --build                                # PostGIS + API на http://localhost:8001
+docker compose exec api python manage.py migrate            # таблицы (сами не создаются)
+docker compose exec api python manage.py seed_demo          # демо-данные
 ```
 
 Без Docker (нужен PostgreSQL с PostGIS и Python 3.14):
@@ -49,14 +53,18 @@ CI сверяет схему с кодом и падает, если файл у
 |---|---|
 | `main` | Только то, что можно показать жюри. Вливаем через PR из `develop`. |
 | `develop` | Интеграция. Сюда вливаются все фичи. |
+| `infra/render` | **Живой сайт.** Любая отправка сразу выкладывается, см. [`docs/RENDER.md`](docs/RENDER.md). |
 | `backend/<фича>`, `web/<фича>`, `mobile/<фича>` | Короткие ветки на одну задачу, PR в `develop`. |
 | `fix/<что>` | Багфикс, PR в `develop`. |
 | `hotfix/<что>` | Срочный фикс `main` перед демо. |
+| `docs/<что>` | Только документация, PR в `develop`. |
 | `test/<что>` | Эксперименты, в `develop` не вливаются. |
 
 Коммиты: `feat(backend): …`, `fix(mobile): …`, `chore(web): …`, `docs: …`.
 
 ## CI
+
+> Сейчас GitHub Actions на этом аккаунте не запускается (`startup_failure`), поэтому всё проверяйте локально перед PR.
 
 Каждая часть проверяется своим workflow, и он запускается только когда меняется её папка:
 
