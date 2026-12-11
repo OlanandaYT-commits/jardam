@@ -66,6 +66,8 @@ API будет на `http://127.0.0.1:8001/`, БД — в контейнере `
 
 ## Деплой на Vercel
 
+> Не используется: живой сайт работает на Render, см. [`docs/RENDER.md`](../docs/RENDER.md). Раздел оставлен на случай возврата.
+
 API собирается из `Dockerfile.vercel`: GeoDjango нужны системные GDAL/GEOS. Контейнеры на Vercel пока в бете.
 
 1. **База.** Любой PostgreSQL с PostGIS, доступный из интернета (например, Neon из Vercel Marketplace).
