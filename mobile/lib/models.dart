@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:latlong2/latlong.dart';
 
 class AppUser {
@@ -8,10 +10,12 @@ class AppUser {
   final String role;
   final String name;
 
+  bool get isCitizen => role == 'citizen';
+
   factory AppUser.fromJson(Map<String, dynamic> json) => AppUser(
     id: json['id'] as int,
     username: json['username'] as String? ?? '',
-    role: json['role'] as String? ?? 'citizen',
+    role: json['role'] as String? ?? '',
     name: json['first_name'] as String? ?? '',
   );
 }
@@ -46,7 +50,8 @@ class Incident {
   final int publicRadiusM;
   final DateTime occurredAt;
 
-  String get displayTitle => title.isNotEmpty ? title : categoryLabel;
+  /// Круг «событие где-то здесь», метры. Меньше 50 м не рисуем.
+  double get circleRadiusM => max(50, publicRadiusM).toDouble();
 
   factory Incident.fromFeature(Map<String, dynamic> f) {
     final coords = (f['geometry']['coordinates'] as List).cast<num>();
@@ -90,4 +95,38 @@ class AlertItem {
       area: area,
     );
   }
+}
+
+/// Одна испорченная запись не должна прятать остальные.
+List<T> _parseEach<T>(List<dynamic> items, T Function(Map<String, dynamic>) parse) {
+  final result = <T>[];
+  for (final item in items) {
+    try {
+      result.add(parse(item as Map<String, dynamic>));
+    } catch (_) {}
+  }
+  return result;
+}
+
+List<Incident> parseIncidents(List<dynamic> features) => _parseEach(features, Incident.fromFeature);
+
+List<AlertItem> parseAlerts(List<dynamic> items) => _parseEach(items, AlertItem.fromJson);
+
+/// Что автор SOS знает о своём сигнале (`/sos/mine/`).
+class SosSignal {
+  SosSignal({required this.incidentId, required this.state, this.acceptedBy});
+
+  final String incidentId;
+
+  /// sent | accepted | in_progress | closed
+  final String state;
+  final String? acceptedBy;
+
+  bool get isActive => state != 'closed';
+
+  factory SosSignal.fromJson(Map<String, dynamic> json) => SosSignal(
+    incidentId: json['incident_id'] as String,
+    state: json['state'] as String,
+    acceptedBy: json['accepted_by'] as String?,
+  );
 }

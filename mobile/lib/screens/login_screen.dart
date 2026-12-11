@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../api.dart';
+import '../widgets/emergency.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key, required this.onLoggedIn});
+  const LoginScreen({super.key, required this.api});
 
-  final VoidCallback onLoggedIn;
+  final Api api;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -13,11 +14,11 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _phone = TextEditingController();
-  final _code = TextEditingController();
+  final _password = TextEditingController();
   final _name = TextEditingController();
   bool _register = false;
   bool _busy = false;
-  String? _error;
+  late String? _error = widget.api.notice;
 
   Future<void> _submit() async {
     setState(() {
@@ -26,16 +27,24 @@ class _LoginScreenState extends State<LoginScreen> {
     });
     try {
       if (_register) {
-        await Api.instance.register(_phone.text.trim(), _code.text, _name.text.trim());
+        await widget.api.register(_phone.text, _password.text, _name.text.trim());
       } else {
-        await Api.instance.login(_phone.text.trim(), _code.text);
+        await widget.api.login(_phone.text, _password.text);
       }
-      widget.onLoggedIn();
+      // Дальше экран сменит AuthGate.
     } on ApiException catch (e) {
-      setState(() => _error = e.message);
+      if (mounted) setState(() => _error = e.message);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  @override
+  void dispose() {
+    _phone.dispose();
+    _password.dispose();
+    _name.dispose();
+    super.dispose();
   }
 
   @override
@@ -53,6 +62,7 @@ class _LoginScreenState extends State<LoginScreen> {
             TextField(
               controller: _phone,
               keyboardType: TextInputType.phone,
+              autofillHints: const [AutofillHints.telephoneNumber],
               decoration: const InputDecoration(labelText: 'Телефон', hintText: '+996 700 123 456'),
             ),
             const SizedBox(height: 12),
@@ -64,8 +74,9 @@ class _LoginScreenState extends State<LoginScreen> {
               const SizedBox(height: 12),
             ],
             TextField(
-              controller: _code,
+              controller: _password,
               obscureText: true,
+              onSubmitted: (_) => _busy ? null : _submit(),
               decoration: InputDecoration(
                 labelText: 'Пароль',
                 helperText: _register ? 'Не короче 8 символов и не только цифры' : null,
@@ -75,14 +86,23 @@ class _LoginScreenState extends State<LoginScreen> {
               const SizedBox(height: 12),
               Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
             ],
-            const SizedBox(height: 24),
-            FilledButton(onPressed: _busy ? null : _submit, child: Text(_register ? 'Зарегистрироваться' : 'Войти')),
+            const SizedBox(height: 12),
+            WakingNotice(waking: widget.api.waking),
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: _busy ? null : _submit,
+              child: _busy
+                  ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : Text(_register ? 'Зарегистрироваться' : 'Войти'),
+            ),
             TextButton(
               onPressed: _busy ? null : () => setState(() => _register = !_register),
               child: Text(_register ? 'У меня уже есть аккаунт' : 'Первый раз? Регистрация'),
             ),
-            const SizedBox(height: 24),
-            Text('Локальное демо: citizen, пароль 0000', style: theme.textTheme.bodySmall),
+            const SizedBox(height: 32),
+            Text('Экстренные телефоны', style: theme.textTheme.titleSmall),
+            const SizedBox(height: 8),
+            const EmergencyNumbers(),
           ],
         ),
       ),
