@@ -5,6 +5,7 @@ import '../api.dart';
 import '../categories.dart';
 import '../models.dart';
 import '../i18n.dart';
+import '../widgets/motion.dart';
 
 class IncidentSheet extends StatelessWidget {
   const IncidentSheet({super.key, required this.incident, required this.onConfirm});
@@ -150,9 +151,11 @@ class _ReportSheetState extends State<ReportSheet> {
           ],
           if (_busy) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator()),
           const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(onPressed: _busy ? null : _send, child: Text(tr('Отправить'))),
+          PressScale(
+            child: SizedBox(
+              width: double.infinity,
+              child: FilledButton(onPressed: _busy ? null : _send, child: Text(tr('Отправить'))),
+            ),
           ),
         ],
       ),
