@@ -212,9 +212,9 @@ class _MapScreenState extends State<MapScreen> with WidgetsBindingObserver {
         PolygonLayer(
           polygons: [
             for (final a in _feed.alerts)
-              if (a.area != null)
+              for (final ring in a.area ?? const <List<LatLng>>[])
                 Polygon(
-                  points: a.area!,
+                  points: ring,
                   color: const Color(0x105F3DC4),
                   borderColor: const Color(0xFF5F3DC4),
                   borderStrokeWidth: 1,
