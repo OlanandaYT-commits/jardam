@@ -1,0 +1,172 @@
+import { useMemo, useState } from "react";
+
+import { api } from "../api/client";
+import type { components } from "../api/schema";
+import type { AgencyStats, FeatureCollection, IncidentFeature } from "../api/types";
+import { useAuth } from "../auth";
+import { IncidentMap } from "../components/IncidentMap";
+import { CATEGORY_COLORS, formatDuration, STATUS_ACTIONS, timeAgo } from "../labels";
+import { usePolling } from "../usePolling";
+
+type Dispatch = components["schemas"]["Dispatch"];
+
+const ACTIVE = "new,verified,in_progress";
+
+const isOpenSos = (f: IncidentFeature) =>
+  f.properties.category === "sos" && f.properties.status !== "resolved" && f.properties.status !== "false_alarm";
+
+/** Пульт ведомства: очередь сигналов, SLA, подтверждение и смена статуса. */
+export function ConsolePage() {
+  const { user } = useAuth();
+  const [incidents, setIncidents] = useState<IncidentFeature[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [dispatches, setDispatches] = useState<Dispatch[]>([]);
+  const [stats, setStats] = useState<AgencyStats | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [showClosed, setShowClosed] = useState(false);
+  const [now, setNow] = useState(Date.now());
+
+  const load = async () => {
+    const [inc, disp, st] = await Promise.all([
+      api.GET("/api/v1/agency/incidents/", { params: { query: showClosed ? {} : { status: ACTIVE } } as never }),
+      api.GET("/api/v1/agency/dispatches/"),
+      api.GET("/api/v1/agency/stats/"),
+    ]);
+    if (inc.data) {
+      setIncidents((inc.data as unknown as FeatureCollection).features);
+      setLoaded(true);
+    }
+    if (disp.data) setDispatches(disp.data);
+    if (st.data) setStats(st.data as unknown as AgencyStats);
+  };
+  usePolling(load, 5_000, [showClosed]);
+  usePolling(() => setNow(Date.now()), 1_000);
+
+  // Сигнал моей службы по каждому инциденту (для SLA)
+  const myDispatch = useMemo(() => {
+    const map = new Map<string, Dispatch>();
+    for (const d of dispatches) {
+      if (user?.agency && d.agency?.id !== user.agency) continue;
+      if (!map.has(d.incident)) map.set(d.incident, d);
+    }
+    return map;
+  }, [dispatches, user?.agency]);
+
+  const selected = incidents.find((f) => f.id === selectedId) ?? null;
+  // SOS всегда наверху, остальное — в порядке сервера (свежие первыми)
+  const queue = [...incidents].sort((a, b) => Number(isOpenSos(b)) - Number(isOpenSos(a)));
+
+  const act = async (id: string, action: "ack" | string) => {
+    if (action === "ack") {
+      await api.POST("/api/v1/agency/incidents/{id}/ack/", { params: { path: { id } } });
+    } else {
+      await api.POST("/api/v1/agency/incidents/{id}/status/", {
+        params: { path: { id } },
+        body: { status: action } as never,
+      });
+    }
+    await load();
+  };
+
+  return (
+    <div className="layout">
+      <aside className="sidebar">
+        {stats && (
+          <dl className="stats">
+            <Stat label="Новые" value={stats.new} />
+            <Stat label="В работе" value={stats.in_progress} />
+            <Stat label="Закрыто" value={stats.resolved} />
+            <Stat label="Просрочено" value={stats.overdue} danger={stats.overdue > 0} />
+          </dl>
+        )}
+
+        <section>
+          <div className="row between">
+            <h2>{loaded ? `Очередь: ${incidents.length}` : "Загружаем очередь…"}</h2>
+            <label className="hint">
+              <input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} /> показать закрытые
+            </label>
+          </div>
+          {loaded && incidents.length === 0 && <p className="hint">Новых сигналов нет.</p>}
+          <ul className="list">
+            {queue.map((f) => {
+              const d = myDispatch.get(f.id);
+              return (
+                <li key={f.id} className={[f.id === selectedId && "selected", isOpenSos(f) && "urgent"].filter(Boolean).join(" ")}>
+                  <button onClick={() => setSelectedId(f.id)}>
+                    {d && <Sla dispatch={d} now={now} />}
+                    <span className="bar" style={{ background: CATEGORY_COLORS[f.properties.category] }} />
+                    <span className="grow">
+                      <strong>{f.properties.title || f.properties.category_label}</strong>
+                      <span className="meta">
+                        <span>{f.properties.status_label}</span>
+                        <span>{timeAgo(f.properties.occurred_at)}</span>
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      </aside>
+
+      <div className="stage">
+        <IncidentMap incidents={incidents} selectedId={selectedId} onSelect={setSelectedId} />
+
+        {selected && (
+          <section className="sheet">
+            <div className="row between">
+              <h2 className="grow">{selected.properties.title || selected.properties.category_label}</h2>
+              <button onClick={() => setSelectedId(null)}>Свернуть</button>
+            </div>
+            <p>{selected.properties.description || "Без описания"}</p>
+            <div className="meta">
+              <span>{selected.properties.category_label}</span>
+              <span>{selected.properties.status_label}</span>
+              <span>Сообщений: {selected.properties.report_count}</span>
+              <span>Уверенность: {Math.round(selected.properties.confidence * 100)}%</span>
+              <span>
+                Точное место: {selected.geometry.coordinates[1].toFixed(5)}, {selected.geometry.coordinates[0].toFixed(5)}
+              </span>
+            </div>
+            <div className="row">
+              {!myDispatch.get(selected.id)?.ack_at && (
+                <button className="primary" onClick={() => act(selected.id, "ack")}>
+                  Принять сигнал
+                </button>
+              )}
+              {STATUS_ACTIONS.map(([status, label]) => (
+                <button key={status} disabled={selected.properties.status === status} onClick={() => act(selected.id, status)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Stat({ label, value, danger }: { label: string; value: number; danger?: boolean }) {
+  return (
+    <div className={danger ? "danger" : ""}>
+      <dt>{label}</dt>
+      <dd>{value}</dd>
+    </div>
+  );
+}
+
+function Sla({ dispatch, now }: { dispatch: Dispatch; now: number }) {
+  if (dispatch.ack_at) return <span className="timer done">принят</span>;
+  if (dispatch.closed_at) return <span className="timer done">закрыт</span>;
+  if (!dispatch.sla_deadline) return null;
+  const left = Math.round((new Date(dispatch.sla_deadline).getTime() - now) / 1000);
+  return (
+    <span className={left < 0 ? "timer late" : "timer wait"}>
+      {formatDuration(Math.abs(left))}
+      <small>{left < 0 ? "просрочен" : "осталось"}</small>
+    </span>
+  );
+}

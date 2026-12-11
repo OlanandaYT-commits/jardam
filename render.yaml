@@ -1,0 +1,27 @@
+# Blueprint для Render, инструкция: docs/RENDER.md
+databases:
+  - name: jardam-db
+    plan: free
+    region: frankfurt
+    databaseName: jardam
+    user: jardam
+    ipAllowList: [] # из интернета база недоступна
+
+services:
+  - type: web
+    name: jardam
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile.render
+    dockerContext: .
+    healthCheckPath: /api/v1/health/
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: jardam-db
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEMO_LOGIN_CODE
+        sync: false # Render спросит при создании

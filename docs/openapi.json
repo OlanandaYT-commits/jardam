@@ -8,9 +8,9 @@
     "paths": {
         "/api/v1/admin/audit/": {
             "get": {
-                "operationId": "admin_audit_retrieve",
+                "operationId": "v1_admin_audit_list",
                 "tags": [
-                    "admin"
+                    "v1"
                 ],
                 "security": [
                     {
@@ -19,14 +19,24 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "No response body"
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/AuditLog"
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
                     }
                 }
             }
         },
         "/api/v1/admin/incidents/{id}/": {
             "patch": {
-                "operationId": "admin_incidents_partial_update",
+                "operationId": "v1_admin_incidents_partial_update",
                 "parameters": [
                     {
                         "in": "path",
@@ -39,8 +49,30 @@
                     }
                 ],
                 "tags": [
-                    "admin"
+                    "v1"
                 ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "additionalProperties": {}
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "type": "object",
+                                "additionalProperties": {}
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "type": "object",
+                                "additionalProperties": {}
+                            }
+                        }
+                    }
+                },
                 "security": [
                     {
                         "jwtAuth": []
@@ -48,16 +80,24 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "No response body"
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                }
+                            }
+                        },
+                        "description": ""
                     }
                 }
             }
         },
         "/api/v1/agency/dispatches/": {
             "get": {
-                "operationId": "agency_dispatches_retrieve",
+                "operationId": "v1_agency_dispatches_list",
                 "tags": [
-                    "agency"
+                    "v1"
                 ],
                 "security": [
                     {
@@ -66,16 +106,26 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "No response body"
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/Dispatch"
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
                     }
                 }
             }
         },
         "/api/v1/agency/incidents/": {
             "get": {
-                "operationId": "agency_incidents_retrieve",
+                "operationId": "v1_agency_incidents_retrieve",
                 "tags": [
-                    "agency"
+                    "v1"
                 ],
                 "security": [
                     {
@@ -84,14 +134,22 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "No response body"
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                }
+                            }
+                        },
+                        "description": ""
                     }
                 }
             }
         },
         "/api/v1/agency/incidents/{id}/ack/": {
             "post": {
-                "operationId": "agency_incidents_ack_create",
+                "operationId": "v1_agency_incidents_ack_create",
                 "parameters": [
                     {
                         "in": "path",
@@ -104,7 +162,7 @@
                     }
                 ],
                 "tags": [
-                    "agency"
+                    "v1"
                 ],
                 "security": [
                     {
@@ -113,14 +171,22 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "No response body"
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                }
+                            }
+                        },
+                        "description": ""
                     }
                 }
             }
         },
         "/api/v1/agency/incidents/{id}/status/": {
             "post": {
-                "operationId": "agency_incidents_status_create",
+                "operationId": "v1_agency_incidents_status_create",
                 "parameters": [
                     {
                         "in": "path",
@@ -133,8 +199,30 @@
                     }
                 ],
                 "tags": [
-                    "agency"
+                    "v1"
                 ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "additionalProperties": {}
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "type": "object",
+                                "additionalProperties": {}
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "type": "object",
+                                "additionalProperties": {}
+                            }
+                        }
+                    }
+                },
                 "security": [
                     {
                         "jwtAuth": []
@@ -142,16 +230,24 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "No response body"
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                }
+                            }
+                        },
+                        "description": ""
                     }
                 }
             }
         },
         "/api/v1/agency/stats/": {
             "get": {
-                "operationId": "agency_stats_retrieve",
+                "operationId": "v1_agency_stats_retrieve",
                 "tags": [
-                    "agency"
+                    "v1"
                 ],
                 "security": [
                     {
@@ -160,17 +256,42 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "No response body"
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                }
+                            }
+                        },
+                        "description": ""
                     }
                 }
             }
         },
         "/api/v1/alerts/": {
             "get": {
-                "operationId": "alerts_retrieve",
+                "operationId": "v1_alerts_list",
                 "description": "Официальные предупреждения (публично).",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "lat",
+                        "schema": {
+                            "type": "number"
+                        },
+                        "description": "Только предупреждения, чья зона накрывает точку"
+                    },
+                    {
+                        "in": "query",
+                        "name": "lon",
+                        "schema": {
+                            "type": "number"
+                        }
+                    }
+                ],
                 "tags": [
-                    "alerts"
+                    "v1"
                 ],
                 "security": [
                     {
@@ -180,18 +301,48 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "No response body"
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/Alert"
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
                     }
                 }
             }
         },
         "/api/v1/auth/login/": {
             "post": {
-                "operationId": "auth_login_create",
-                "description": "Демо-логин: телефон/username + код (по умолчанию 0000).",
+                "operationId": "v1_auth_login_create",
+                "description": "Вход: телефон/username + пароль (поле code).",
                 "tags": [
-                    "auth"
+                    "v1"
                 ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Login"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Login"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Login"
+                            }
+                        }
+                    },
+                    "required": true
+                },
                 "security": [
                     {
                         "jwtAuth": []
@@ -200,16 +351,24 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "No response body"
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                }
+                            }
+                        },
+                        "description": ""
                     }
                 }
             }
         },
         "/api/v1/auth/me/": {
             "get": {
-                "operationId": "auth_me_retrieve",
+                "operationId": "v1_auth_me_retrieve",
                 "tags": [
-                    "auth"
+                    "v1"
                 ],
                 "security": [
                     {
@@ -218,16 +377,112 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "No response body"
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/User"
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/auth/refresh/": {
+            "post": {
+                "operationId": "v1_auth_refresh_create",
+                "description": "Takes a refresh type JSON web token and returns an access type JSON web\ntoken if the refresh token is valid.",
+                "tags": [
+                    "v1"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TokenRefresh"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TokenRefresh"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TokenRefresh"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TokenRefresh"
+                                }
+                            }
+                        },
+                        "description": ""
                     }
                 }
             }
         },
         "/api/v1/auth/register/": {
             "post": {
-                "operationId": "auth_register_create",
+                "operationId": "v1_auth_register_create",
                 "tags": [
-                    "auth"
+                    "v1"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Register"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Register"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/Register"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    },
+                    {}
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/health/": {
+            "get": {
+                "operationId": "v1_health_retrieve",
+                "description": "Проверка, что API и БД живы (для docker, мобилки, демо).",
+                "tags": [
+                    "v1"
                 ],
                 "security": [
                     {
@@ -237,17 +492,108 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "No response body"
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Health"
+                                }
+                            }
+                        },
+                        "description": ""
                     }
                 }
             }
         },
         "/api/v1/incidents/": {
             "get": {
-                "operationId": "incidents_retrieve",
+                "operationId": "incidents_list",
                 "description": "GET /api/v1/incidents — GeoJSON FeatureCollection с фильтрами.",
+                "parameters": [
+                    {
+                        "in": "query",
+                        "name": "bbox",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "minLon,minLat,maxLon,maxLat"
+                    },
+                    {
+                        "in": "query",
+                        "name": "categories",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "fire,flood,accident"
+                    },
+                    {
+                        "in": "query",
+                        "name": "from",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        },
+                        "description": "occurred_at >= from"
+                    },
+                    {
+                        "in": "query",
+                        "name": "lat",
+                        "schema": {
+                            "type": "number"
+                        },
+                        "description": "«Рядом»: широта центра (вместе с lon)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "limit",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "in": "query",
+                        "name": "lon",
+                        "schema": {
+                            "type": "number"
+                        },
+                        "description": "«Рядом»: долгота центра (вместе с lat)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "radius_m",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "description": "«Рядом»: радиус, м (100–50000, по умолчанию 3000)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "since",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        },
+                        "description": "updated_at >= since (polling)"
+                    },
+                    {
+                        "in": "query",
+                        "name": "status",
+                        "schema": {
+                            "type": "string"
+                        },
+                        "description": "new,verified,in_progress"
+                    },
+                    {
+                        "in": "query",
+                        "name": "to",
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        },
+                        "description": "occurred_at <= to"
+                    }
+                ],
                 "tags": [
-                    "incidents"
+                    "v1"
                 ],
                 "security": [
                     {
@@ -257,14 +603,22 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "No response body"
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                }
+                            }
+                        },
+                        "description": ""
                     }
                 }
             }
         },
         "/api/v1/incidents/{id}/": {
             "get": {
-                "operationId": "incidents_retrieve_2",
+                "operationId": "incidents_detail",
                 "parameters": [
                     {
                         "in": "path",
@@ -277,7 +631,7 @@
                     }
                 ],
                 "tags": [
-                    "incidents"
+                    "v1"
                 ],
                 "security": [
                     {
@@ -287,53 +641,257 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "No response body"
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                }
+                            }
+                        },
+                        "description": ""
                     }
                 }
             }
         },
         "/api/v1/incidents/create/": {
             "post": {
-                "operationId": "incidents_create_create",
+                "operationId": "v1_incidents_create_create",
                 "tags": [
-                    "incidents"
+                    "v1"
                 ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/IncidentCreate"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/IncidentCreate"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/IncidentCreate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
                 "security": [
                     {
                         "jwtAuth": []
                     }
                 ],
                 "responses": {
-                    "200": {
-                        "description": "No response body"
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                }
+                            }
+                        },
+                        "description": ""
                     }
                 }
             }
         },
         "/api/v1/incidents/reports/": {
             "post": {
-                "operationId": "incidents_reports_create",
+                "operationId": "v1_incidents_reports_create",
                 "tags": [
-                    "incidents"
+                    "v1"
                 ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ReportCreate"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ReportCreate"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ReportCreate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
                 "security": [
                     {
                         "jwtAuth": []
                     }
                 ],
                 "responses": {
-                    "200": {
-                        "description": "No response body"
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                }
+                            }
+                        },
+                        "description": ""
                     }
                 }
             }
         },
         "/api/v1/incidents/sos/": {
             "post": {
-                "operationId": "incidents_sos_create",
+                "operationId": "v1_incidents_sos_create",
                 "description": "SOS -> скрытый инцидент + dispatch ближайшим ведомствам. Без авто-наряда.",
                 "tags": [
-                    "incidents"
+                    "v1"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SOS"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SOS"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SOS"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/reports/": {
+            "post": {
+                "operationId": "v1_reports_create",
+                "tags": [
+                    "v1"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ReportCreate"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ReportCreate"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ReportCreate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/sos/": {
+            "post": {
+                "operationId": "v1_sos_create",
+                "description": "SOS -> скрытый инцидент + dispatch ближайшим ведомствам. Без авто-наряда.",
+                "tags": [
+                    "v1"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SOS"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SOS"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SOS"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
+        "/api/v1/sos/mine/": {
+            "get": {
+                "operationId": "v1_sos_mine_retrieve",
+                "description": "GET /api/v1/sos/mine/ — статус своего последнего SOS за сутки.",
+                "tags": [
+                    "v1"
                 ],
                 "security": [
                     {
@@ -342,16 +900,23 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "No response body"
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SOSMine"
+                                }
+                            }
+                        },
+                        "description": ""
                     }
                 }
             }
         },
         "/api/v1/subscriptions/": {
             "get": {
-                "operationId": "subscriptions_retrieve",
+                "operationId": "v1_subscriptions_list",
                 "tags": [
-                    "subscriptions"
+                    "v1"
                 ],
                 "security": [
                     {
@@ -360,29 +925,677 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "No response body"
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/Subscription"
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
                     }
                 }
             },
             "post": {
-                "operationId": "subscriptions_create",
+                "operationId": "v1_subscriptions_create",
                 "tags": [
-                    "subscriptions"
+                    "v1"
                 ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SubscriptionCreate"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SubscriptionCreate"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SubscriptionCreate"
+                            }
+                        }
+                    },
+                    "required": true
+                },
                 "security": [
                     {
                         "jwtAuth": []
                     }
                 ],
                 "responses": {
-                    "200": {
-                        "description": "No response body"
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Subscription"
+                                }
+                            }
+                        },
+                        "description": ""
                     }
                 }
             }
         }
     },
     "components": {
+        "schemas": {
+            "Agency": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "readOnly": true
+                    },
+                    "name": {
+                        "type": "string",
+                        "maxLength": 200
+                    },
+                    "type": {
+                        "$ref": "#/components/schemas/TypeEnum"
+                    },
+                    "type_label": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "phone": {
+                        "type": "string",
+                        "maxLength": 32
+                    },
+                    "jurisdiction_radius_m": {
+                        "type": "integer",
+                        "maximum": 2147483647,
+                        "minimum": 0
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "type",
+                    "type_label"
+                ]
+            },
+            "Alert": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "readOnly": true
+                    },
+                    "source": {
+                        "type": "string",
+                        "maxLength": 100
+                    },
+                    "external_id": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 100
+                    },
+                    "category": {
+                        "$ref": "#/components/schemas/CategoryEnum"
+                    },
+                    "severity": {
+                        "type": "integer",
+                        "maximum": 32767,
+                        "minimum": 0
+                    },
+                    "headline": {
+                        "type": "string",
+                        "maxLength": 200
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "area": {
+                        "type": "object",
+                        "additionalProperties": {},
+                        "nullable": true,
+                        "readOnly": true,
+                        "description": "GeoJSON Polygon или null (на весь город)"
+                    },
+                    "starts_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "ends_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "area",
+                    "category",
+                    "headline",
+                    "id",
+                    "starts_at"
+                ]
+            },
+            "AuditLog": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    },
+                    "actor": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "actor_username": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "action": {
+                        "type": "string",
+                        "maxLength": 64
+                    },
+                    "entity": {
+                        "type": "string",
+                        "maxLength": 64
+                    },
+                    "entity_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
+                    "meta": {}
+                },
+                "required": [
+                    "action",
+                    "actor_username",
+                    "created_at",
+                    "entity",
+                    "id"
+                ]
+            },
+            "CategoryEnum": {
+                "enum": [
+                    "fire",
+                    "flood",
+                    "accident",
+                    "storm",
+                    "medical",
+                    "crime_violent",
+                    "crime_property",
+                    "sos",
+                    "other"
+                ],
+                "type": "string",
+                "description": "* `fire` - Пожар\n* `flood` - Подтопление\n* `accident` - ДТП\n* `storm` - Ураган\n* `medical` - Медицина\n* `crime_violent` - Насильственное преступление\n* `crime_property` - Имущественное преступление\n* `sos` - SOS\n* `other` - Другое"
+            },
+            "Dispatch": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "readOnly": true
+                    },
+                    "incident": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "agency": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/Agency"
+                            }
+                        ],
+                        "readOnly": true
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/StatusEnum"
+                    },
+                    "status_label": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "sla_deadline": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "ack_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "closed_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "agency",
+                    "created_at",
+                    "id",
+                    "incident",
+                    "status_label"
+                ]
+            },
+            "Health": {
+                "type": "object",
+                "properties": {
+                    "status": {
+                        "type": "string"
+                    },
+                    "db": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "db",
+                    "status"
+                ]
+            },
+            "IncidentCreate": {
+                "type": "object",
+                "properties": {
+                    "category": {
+                        "$ref": "#/components/schemas/CategoryEnum"
+                    },
+                    "title": {
+                        "type": "string",
+                        "maxLength": 200
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "lat": {
+                        "type": "number",
+                        "format": "double",
+                        "maximum": 90,
+                        "minimum": -90
+                    },
+                    "lon": {
+                        "type": "number",
+                        "format": "double",
+                        "maximum": 180,
+                        "minimum": -180
+                    },
+                    "severity": {
+                        "type": "integer",
+                        "maximum": 5,
+                        "minimum": 1,
+                        "default": 2
+                    },
+                    "occurred_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "category",
+                    "lat",
+                    "lon"
+                ]
+            },
+            "Login": {
+                "type": "object",
+                "properties": {
+                    "phone": {
+                        "type": "string",
+                        "maxLength": 150
+                    },
+                    "code": {
+                        "type": "string",
+                        "description": "Пароль. У демо-пользователей это DEMO_LOGIN_CODE",
+                        "maxLength": 128
+                    }
+                },
+                "required": [
+                    "code",
+                    "phone"
+                ]
+            },
+            "Register": {
+                "type": "object",
+                "description": "Регистрация только для жителей. Аккаунты служб заводит администратор в /admin/.",
+                "properties": {
+                    "phone": {
+                        "type": "string",
+                        "maxLength": 32
+                    },
+                    "password": {
+                        "type": "string",
+                        "writeOnly": true,
+                        "description": "Личный пароль: не короче 8 символов и не только цифры",
+                        "maxLength": 128
+                    },
+                    "display_name": {
+                        "type": "string",
+                        "maxLength": 150
+                    }
+                },
+                "required": [
+                    "password",
+                    "phone"
+                ]
+            },
+            "ReportCreate": {
+                "type": "object",
+                "properties": {
+                    "category": {
+                        "$ref": "#/components/schemas/CategoryEnum"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "lat": {
+                        "type": "number",
+                        "format": "double",
+                        "maximum": 90,
+                        "minimum": -90
+                    },
+                    "lon": {
+                        "type": "number",
+                        "format": "double",
+                        "maximum": 180,
+                        "minimum": -180
+                    },
+                    "accuracy_m": {
+                        "type": "integer",
+                        "maximum": 100000,
+                        "minimum": 1,
+                        "default": 50
+                    },
+                    "incident_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true,
+                        "description": "«Я тоже вижу»: подтвердить существующий инцидент вместо поиска по месту"
+                    }
+                },
+                "required": [
+                    "category",
+                    "lat",
+                    "lon"
+                ]
+            },
+            "RoleEnum": {
+                "enum": [
+                    "citizen",
+                    "agency",
+                    "admin"
+                ],
+                "type": "string",
+                "description": "* `citizen` - Гражданин\n* `agency` - Ведомство\n* `admin` - Администратор"
+            },
+            "SOS": {
+                "type": "object",
+                "properties": {
+                    "lat": {
+                        "type": "number",
+                        "format": "double",
+                        "maximum": 90,
+                        "minimum": -90
+                    },
+                    "lon": {
+                        "type": "number",
+                        "format": "double",
+                        "maximum": 180,
+                        "minimum": -180
+                    },
+                    "silent": {
+                        "type": "boolean",
+                        "default": false
+                    },
+                    "device_info": {
+                        "type": "object",
+                        "additionalProperties": {}
+                    }
+                },
+                "required": [
+                    "lat",
+                    "lon"
+                ]
+            },
+            "SOSMine": {
+                "type": "object",
+                "properties": {
+                    "signal": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/SOSStatus"
+                            }
+                        ],
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "signal"
+                ]
+            },
+            "SOSStatus": {
+                "type": "object",
+                "description": "Что автор SOS узнаёт о своём сигнале. Без координат и описания.",
+                "properties": {
+                    "incident_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "state": {
+                        "$ref": "#/components/schemas/StateEnum"
+                    },
+                    "accepted_by": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "Служба, принявшая сигнал"
+                    },
+                    "accepted_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "accepted_at",
+                    "accepted_by",
+                    "created_at",
+                    "incident_id",
+                    "state"
+                ]
+            },
+            "StateEnum": {
+                "enum": [
+                    "sent",
+                    "accepted",
+                    "in_progress",
+                    "closed"
+                ],
+                "type": "string",
+                "description": "* `sent` - sent\n* `accepted` - accepted\n* `in_progress` - in_progress\n* `closed` - closed"
+            },
+            "StatusEnum": {
+                "enum": [
+                    "sent",
+                    "ack",
+                    "enroute",
+                    "on_scene",
+                    "closed"
+                ],
+                "type": "string",
+                "description": "* `sent` - Отправлено\n* `ack` - Подтверждено\n* `enroute` - В пути\n* `on_scene` - На месте\n* `closed` - Закрыто"
+            },
+            "Subscription": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "readOnly": true
+                    },
+                    "radius_m": {
+                        "type": "integer",
+                        "maximum": 2147483647,
+                        "minimum": 0
+                    },
+                    "categories": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "maxLength": 32
+                        }
+                    },
+                    "quiet_hours": {
+                        "type": "string",
+                        "maxLength": 32
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "created_at",
+                    "id"
+                ]
+            },
+            "SubscriptionCreate": {
+                "type": "object",
+                "properties": {
+                    "lat": {
+                        "type": "number",
+                        "format": "double",
+                        "maximum": 90,
+                        "minimum": -90
+                    },
+                    "lon": {
+                        "type": "number",
+                        "format": "double",
+                        "maximum": 180,
+                        "minimum": -180
+                    },
+                    "radius_m": {
+                        "type": "integer",
+                        "maximum": 100000,
+                        "minimum": 100,
+                        "default": 3000
+                    },
+                    "categories": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "quiet_hours": {
+                        "type": "string",
+                        "default": ""
+                    }
+                },
+                "required": [
+                    "lat",
+                    "lon"
+                ]
+            },
+            "TokenRefresh": {
+                "type": "object",
+                "properties": {
+                    "access": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "refresh": {
+                        "type": "string",
+                        "writeOnly": true
+                    }
+                },
+                "required": [
+                    "access",
+                    "refresh"
+                ]
+            },
+            "TypeEnum": {
+                "enum": [
+                    "police",
+                    "fire",
+                    "ambulance",
+                    "rescue",
+                    "utility"
+                ],
+                "type": "string",
+                "description": "* `police` - Полиция\n* `fire` - Пожарная\n* `ambulance` - Скорая\n* `rescue` - Спасатели\n* `utility` - Коммунальные службы"
+            },
+            "User": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "username": {
+                        "type": "string",
+                        "title": "Имя пользователя",
+                        "description": "Обязательное поле. Не более 150 символов. Только буквы, цифры и символы @/./+/-/_.",
+                        "pattern": "^[\\w.@+-]+$",
+                        "maxLength": 150
+                    },
+                    "phone": {
+                        "type": "string",
+                        "maxLength": 32
+                    },
+                    "first_name": {
+                        "type": "string",
+                        "title": "Имя",
+                        "maxLength": 150
+                    },
+                    "last_name": {
+                        "type": "string",
+                        "title": "Фамилия",
+                        "maxLength": 150
+                    },
+                    "role": {
+                        "$ref": "#/components/schemas/RoleEnum"
+                    },
+                    "agency": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true
+                    },
+                    "agency_name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "trust_score": {
+                        "type": "integer",
+                        "maximum": 2147483647,
+                        "minimum": -2147483648
+                    },
+                    "is_verified": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "agency_name",
+                    "id",
+                    "username"
+                ]
+            }
+        },
         "securitySchemes": {
             "jwtAuth": {
                 "type": "http",

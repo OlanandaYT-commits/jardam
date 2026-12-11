@@ -41,6 +41,15 @@ def apply_visibility(queryset, role: str = "citizen"):
     ).exclude(category__in=HIDDEN_FROM_PUBLIC)
 
 
+def own_sos(user):
+    """SOS самого пользователя — только чтобы отдать ему статус сигнала.
+
+    Скрытая категория остаётся скрытой: сам инцидент (точка, описание) наружу
+    не отдаётся, а чужие сигналы сюда не попадают.
+    """
+    return Incident.objects.filter(category=Incident.Category.SOS, created_by=user)
+
+
 def display_point(incident: Incident, role: str) -> tuple[float, float]:
     """Точка для ответа: гражданину — детерминированно сдвинутая (фаззинг)."""
     lon, lat = incident.location.x, incident.location.y
@@ -56,3 +65,18 @@ def display_point(incident: Incident, role: str) -> tuple[float, float]:
         111_320.0 * max(0.2, math.cos(math.radians(lat)))
     )
     return lon + dlon, lat + dlat
+
+
+def max_fuzz_m(incident: Incident) -> int:
+    """На сколько метров display_point может уйти от точной точки."""
+    return max(50, incident.public_radius_m)
+
+
+def distance_m(lon1: float, lat1: float, lon2: float, lat2: float) -> float:
+    """Расстояние по сфере (гаверсинус), метры."""
+    r = 6_371_000.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = p2 - p1
+    dl = math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.asin(math.sqrt(a))

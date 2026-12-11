@@ -68,6 +68,9 @@ class IncidentCreateSerializer(serializers.Serializer):
             description=incident.description,
             location=point,
         )
+        from agencies.routing import ensure_dispatches
+
+        ensure_dispatches(incident)
         return incident
 
 
@@ -77,10 +80,40 @@ class ReportCreateSerializer(serializers.Serializer):
     lat = serializers.FloatField(min_value=-90, max_value=90)
     lon = serializers.FloatField(min_value=-180, max_value=180)
     accuracy_m = serializers.IntegerField(min_value=1, max_value=100000, required=False, default=50)
-    incident_id = serializers.UUIDField(required=False, allow_null=True)
+    incident_id = serializers.UUIDField(
+        required=False,
+        allow_null=True,
+        help_text="«Я тоже вижу»: подтвердить существующий инцидент вместо поиска по месту",
+    )
+
+    def validate_category(self, value):
+        if value == Incident.Category.SOS:
+            raise serializers.ValidationError("Для SOS используйте /api/v1/sos/")
+        return value
+
+    def validate(self, attrs):
+        incident_id = attrs.get("incident_id")
+        if incident_id:
+            from .merge import ACTIVE_STATUSES
+            from .views import role_of
+
+            role = role_of(self.context["request"].user)
+            incident = (
+                Incident.objects.visible_to(role)
+                .filter(pk=incident_id, status__in=ACTIVE_STATUSES)
+                .first()
+            )
+            if incident is None:
+                raise serializers.ValidationError(
+                    {"incident_id": "Инцидент не найден или уже закрыт"}
+                )
+            attrs["incident"] = incident
+        return attrs
 
     def create(self, validated_data):
-        from .merge import merge_report_into_incident
+        from agencies.routing import ensure_dispatches
+
+        from .merge import attach_report, merge_report_into_incident
 
         user = self.context["request"].user
         point = Point(validated_data["lon"], validated_data["lat"], srid=4326)
@@ -91,7 +124,58 @@ class ReportCreateSerializer(serializers.Serializer):
             accuracy_m=validated_data.get("accuracy_m", 50),
             user=user,
         )
-        return merge_report_into_incident(report)
+        if validated_data.get("incident"):
+            incident = attach_report(report, validated_data["incident"])
+        else:
+            incident = merge_report_into_incident(report)
+        ensure_dispatches(incident)
+        return incident
+
+
+class SOSStatusSerializer(serializers.Serializer):
+    """Что автор SOS узнаёт о своём сигнале. Без координат и описания."""
+
+    incident_id = serializers.UUIDField()
+    created_at = serializers.DateTimeField()
+    state = serializers.ChoiceField(choices=["sent", "accepted", "in_progress", "closed"])
+    accepted_by = serializers.CharField(allow_null=True, help_text="Служба, принявшая сигнал")
+    accepted_at = serializers.DateTimeField(allow_null=True)
+
+
+class SOSMineSerializer(serializers.Serializer):
+    signal = SOSStatusSerializer(allow_null=True)
+
+
+def sos_description(device_info: dict) -> str:
+    """Что увидит оператор: точность места понятными словами."""
+    accuracy = device_info.get("accuracy_m")
+    if isinstance(accuracy, (int, float)) and 0 <= accuracy < 1_000_000:
+        return f"Точность места: около {round(accuracy)} м"
+    return f"device_info={device_info}" if device_info else ""
+
+
+def sos_status_for(incident: Incident) -> dict:
+    accepted = (
+        incident.dispatches.filter(ack_at__isnull=False)
+        .select_related("agency")
+        .order_by("ack_at")
+        .first()
+    )
+    if incident.status in {Incident.Status.RESOLVED, Incident.Status.FALSE_ALARM}:
+        state = "closed"
+    elif incident.status == Incident.Status.IN_PROGRESS:
+        state = "in_progress"
+    elif accepted or incident.status == Incident.Status.VERIFIED:
+        state = "accepted"
+    else:
+        state = "sent"
+    return {
+        "incident_id": incident.id,
+        "created_at": incident.created_at,
+        "state": state,
+        "accepted_by": accepted.agency.name if accepted else None,
+        "accepted_at": accepted.ack_at if accepted else None,
+    }
 
 
 class SOSSerializer(serializers.Serializer):

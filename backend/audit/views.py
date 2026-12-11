@@ -1,3 +1,4 @@
+from drf_spectacular.utils import extend_schema
 from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -19,6 +20,7 @@ class IsAdminRole(BasePermission):
 class AuditListView(APIView):
     permission_classes = [IsAdminRole]
 
+    @extend_schema(responses=AuditLogSerializer(many=True))
     def get(self, request):
         qs = AuditLog.objects.select_related("actor")[:200]
         return Response(AuditLogSerializer(qs, many=True).data)

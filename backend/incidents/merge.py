@@ -39,6 +39,16 @@ def find_matching_incident(
     )
 
 
+def attach_report(report, incident: Incident) -> Incident:
+    """Ещё одно подтверждение существующего инцидента."""
+    incident.report_count = incident.report_count + 1
+    incident.confidence = min(1.0, incident.confidence + 0.15)
+    incident.save(update_fields=["report_count", "confidence", "updated_at"])
+    report.incident = incident
+    report.save(update_fields=["incident"])
+    return incident
+
+
 def merge_report_into_incident(report, occurred_at=None) -> Incident:
     """Привязывает report к найденному инциденту или создаёт новый."""
     if report.incident_id:
@@ -48,12 +58,7 @@ def merge_report_into_incident(report, occurred_at=None) -> Incident:
         report.category, report.location, occurred_at=occurred_at
     )
     if match is not None:
-        match.report_count = match.report_count + 1
-        match.confidence = min(1.0, match.confidence + 0.15)
-        match.save(update_fields=["report_count", "confidence", "updated_at"])
-        report.incident = match
-        report.save(update_fields=["incident"])
-        return match
+        return attach_report(report, match)
 
     incident = Incident.objects.create(
         category=report.category,

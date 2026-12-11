@@ -2,10 +2,12 @@ name: backend
 
 on:
   pull_request:
+    branches: [main, develop]
     paths: ["backend/**", "docs/openapi.json", ".github/workflows/backend.yml"]
   push:
     branches: [main, develop]
     paths: ["backend/**", "docs/openapi.json", ".github/workflows/backend.yml"]
+  workflow_dispatch:
 
 defaults:
   run:

@@ -4,9 +4,12 @@ Django settings for jardam project.
 Карта ЧС + панель служб.
 """
 
+import sys
+from datetime import timedelta
 from pathlib import Path
 
 import environ
+from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -21,11 +24,20 @@ env = environ.Env(
 # .env не обязателен: без него работают дефолты из .env.example
 environ.Env.read_env(BASE_DIR / ".env")
 
-SECRET_KEY = env("SECRET_KEY", default="django-insecure-dev-only-change-me")
+DEV_SECRET_KEY = "django-insecure-dev-only-change-me"
+SECRET_KEY = env("SECRET_KEY", default=DEV_SECRET_KEY)
 
 DEBUG = env("DEBUG")
 
 ALLOWED_HOSTS = env("ALLOWED_HOSTS")
+# Render сам сообщает адрес сервиса.
+if env("RENDER_EXTERNAL_HOSTNAME", default=""):
+    ALLOWED_HOSTS.append(env("RENDER_EXTERNAL_HOSTNAME"))
+
+if DEBUG:
+    # Разработка: эмулятор Android ходит на 10.0.2.2, телефон — на IP компьютера
+    # в Wi-Fi. В проде DEBUG=False и работает только ALLOWED_HOSTS из .env.
+    ALLOWED_HOSTS = ["*"]
 
 
 # Application definition
@@ -62,6 +74,22 @@ MIDDLEWARE = [
 
 ROOT_URLCONF = "jardam.urls"
 
+# По умолчанию Django ставит same-origin: браузер не шлёт Referer серверам карт,
+# и OpenStreetMap блокирует плитки (403). Наружу уходит только адрес сайта.
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+
+if not DEBUG:
+    # Без nginx статику (админка) отдаёт само приложение.
+    MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")
+    # HTTPS заканчивается на прокси хостинга.
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    # Собранный сайт (web/dist) отдаётся с того же адреса, что и API.
+    if env("WEB_DIST", default=""):
+        WHITENOISE_ROOT = env("WEB_DIST")
+        WHITENOISE_INDEX_FILE = True
+
 AUTH_USER_MODEL = "accounts.User"
 
 TEMPLATES = [
@@ -85,16 +113,25 @@ WSGI_APPLICATION = "jardam.wsgi.application"
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
+# DB_* из .env; PG* — их сама задаёт интеграция облачной базы (Neon).
 DATABASES = {
     "default": {
         "ENGINE": "django.contrib.gis.db.backends.postgis",
-        "NAME": env("DB_NAME", default="rescue"),
-        "USER": env("DB_USER", default="rescue"),
-        "PASSWORD": env("DB_PASSWORD", default="rescue"),
-        "HOST": env("DB_HOST", default="127.0.0.1"),
-        "PORT": env("DB_PORT", default="5432"),
+        "NAME": env("DB_NAME", default=env("PGDATABASE", default="rescue")),
+        "USER": env("DB_USER", default=env("PGUSER", default="rescue")),
+        "PASSWORD": env("DB_PASSWORD", default=env("PGPASSWORD", default="rescue")),
+        "HOST": env("DB_HOST", default=env("PGHOST", default="127.0.0.1")),
+        "PORT": env("DB_PORT", default=env("PGPORT", default="5432")),
+        # Облачной базе нужен require.
+        "OPTIONS": {"sslmode": env("DB_SSLMODE", default="prefer")},
     }
 }
+
+
+# Одна строка подключения вместо DB_* (так её отдаёт Render).
+if env("DATABASE_URL", default="") and not env("DB_HOST", default=""):
+    url = env.db_url("DATABASE_URL")
+    DATABASES["default"].update({k: url[k] for k in ("NAME", "USER", "PASSWORD", "HOST", "PORT")})
 
 
 # Password validation
@@ -113,7 +150,7 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = "ru-ru"
 
-TIME_ZONE = "Asia/Almaty"
+TIME_ZONE = "Asia/Bishkek"
 
 USE_I18N = True
 
@@ -124,6 +161,7 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
@@ -151,6 +189,30 @@ REST_FRAMEWORK = {
     ),
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_PAGINATION_CLASS": None,
+    "EXCEPTION_HANDLER": "jardam.exceptions.exception_handler",
+    # Лимиты на «записывающие» запросы (ScopedRateThrottle в нужных view).
+    # Считаются по пользователю, а для анонимов (вход/регистрация) — по IP.
+    # Счётчики лежат в кэше Django (по умолчанию в памяти процесса).
+    "DEFAULT_THROTTLE_RATES": {
+        "auth": env("THROTTLE_AUTH", default="20/min"),
+        "reports": env("THROTTLE_REPORTS", default="10/min"),
+        "sos": env("THROTTLE_SOS", default="5/min"),
+    },
+    # Сколько прокси (nginx и т. п.) перед Django: нужно, чтобы взять IP клиента из X-Forwarded-For.
+    "NUM_PROXIES": env.int("NUM_PROXIES", default=None),
+}
+
+# В тестах лимиты выключены: все запросы идут с одного IP и упирались бы в лимит.
+# Сам троттлинг проверяется отдельным тестом с подменёнными лимитами.
+if sys.argv[1:2] == ["test"]:
+    REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {
+        scope: None for scope in REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]
+    }
+
+
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=env.int("JWT_ACCESS_MINUTES", default=60)),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=env.int("JWT_REFRESH_DAYS", default=7)),
 }
 
 
@@ -164,3 +226,11 @@ SPECTACULAR_SETTINGS = {
 
 # Демо-вход по телефону
 DEMO_LOGIN_CODE = env("DEMO_LOGIN_CODE")
+
+# На публичном сервере с дефолтами из репозитория не стартуем: этот код —
+# пароль всех демо-пользователей, включая admin.
+if not DEBUG:
+    if SECRET_KEY == DEV_SECRET_KEY:
+        raise ImproperlyConfigured("DEBUG=False: задайте SECRET_KEY")
+    if DEMO_LOGIN_CODE == "0000" or len(DEMO_LOGIN_CODE) < 6:
+        raise ImproperlyConfigured("DEBUG=False: задайте DEMO_LOGIN_CODE не короче 6 символов")

@@ -11,7 +11,7 @@ from incidents.policy import display_point
 class VisibilityPolicyTests(TestCase):
     def setUp(self):
         self.citizen = User.objects.create_user(username="c1", password="x", role=User.Role.CITIZEN)
-        self.point = Point(76.889709, 43.238949, srid=4326)
+        self.point = Point(74.612204, 42.874621, srid=4326)
         self.public = Incident.objects.create(
             category=Incident.Category.FIRE,
             location=self.point,
@@ -63,3 +63,142 @@ class VisibilityPolicyTests(TestCase):
         ids = {f["id"] for f in response.data["features"]}
         self.assertNotIn(str(self.hidden.id), ids)
         self.assertNotIn(str(self.sos.id), ids)
+
+
+class ReportAndGeoFilterTests(TestCase):
+    def setUp(self):
+        self.citizen = User.objects.create_user(username="c2", password="x")
+        self.client = APIClient()
+        self.client.force_authenticate(self.citizen)
+        self.exact = (42.874621, 74.612204)  # lat, lon
+        self.incident = Incident.objects.create(
+            # фиксированный id: сдвиг детерминирован и заведомо > 200 м
+            id="00000000-0000-0000-0000-000000000002",
+            category=Incident.Category.FIRE,
+            location=Point(self.exact[1], self.exact[0], srid=4326),
+            public_radius_m=300,
+        )
+
+    def ids(self, **params):
+        response = self.client.get("/api/v1/incidents/", params)
+        self.assertEqual(response.status_code, 200)
+        return {f["id"] for f in response.data["features"]}
+
+    def test_report_cannot_be_sos(self):
+        response = self.client.post(
+            "/api/v1/reports/",
+            {"category": "sos", "lat": self.exact[0], "lon": self.exact[1]},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_confirm_existing_incident(self):
+        response = self.client.post(
+            "/api/v1/reports/",
+            {
+                "category": "fire",
+                "lat": self.exact[0] + 0.05,  # далеко: по месту бы не склеилось
+                "lon": self.exact[1],
+                "incident_id": str(self.incident.id),
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.data["id"], str(self.incident.id))
+        self.incident.refresh_from_db()
+        self.assertEqual(self.incident.report_count, 2)
+
+    def test_cannot_confirm_hidden_incident(self):
+        sos = Incident.objects.create(
+            category=Incident.Category.SOS,
+            location=self.incident.location,
+            visibility=Incident.Visibility.AGENCY_ONLY,
+        )
+        response = self.client.post(
+            "/api/v1/reports/",
+            {"category": "fire", "lat": self.exact[0], "lon": self.exact[1], "incident_id": str(sos.id)},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_near_filter(self):
+        lat, lon = self.exact
+        self.assertIn(str(self.incident.id), self.ids(lat=lat, lon=lon, radius_m=2000))
+        self.assertNotIn(str(self.incident.id), self.ids(lat=lat + 0.2, lon=lon, radius_m=2000))
+
+    def test_citizen_geo_filters_use_fuzzed_point(self):
+        """Маленький bbox вокруг ТОЧНОЙ точки не должен выдавать инцидент."""
+        lon, lat = display_point(self.incident, "citizen")
+        exact_lat, exact_lon = self.exact
+        self.assertGreater(
+            abs(lon - exact_lon) + abs(lat - exact_lat), 0.00005, "фаззинг слишком мал для теста"
+        )
+
+        d = 0.00001
+        tiny_exact = f"{exact_lon - d},{exact_lat - d},{exact_lon + d},{exact_lat + d}"
+        tiny_fuzzed = f"{lon - d},{lat - d},{lon + d},{lat + d}"
+        self.assertNotIn(str(self.incident.id), self.ids(bbox=tiny_exact))
+        self.assertIn(str(self.incident.id), self.ids(bbox=tiny_fuzzed))
+
+        self.assertIn(str(self.incident.id), self.ids(lat=lat, lon=lon, radius_m=100))
+
+    def test_bad_bbox_is_ignored(self):
+        self.assertIn(str(self.incident.id), self.ids(bbox="nonsense"))
+
+
+class ThrottleTests(TestCase):
+    """Лимиты на запись: сверх лимита — 429, у каждого пользователя свой счётчик."""
+
+    RATES = {"auth": "2/min", "reports": "2/min", "sos": "1/min"}
+
+    def setUp(self):
+        from unittest import mock
+
+        from django.core.cache import cache
+        from rest_framework.throttling import ScopedRateThrottle
+
+        cache.clear()
+        self.addCleanup(cache.clear)
+        patcher = mock.patch.object(ScopedRateThrottle, "THROTTLE_RATES", self.RATES)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.alice = User.objects.create_user(username="t1", password="x")
+        self.bob = User.objects.create_user(username="t2", password="x")
+        self.client = APIClient()
+
+    def report(self, user):
+        self.client.force_authenticate(user)
+        return self.client.post(
+            "/api/v1/reports/",
+            {"category": "fire", "lat": 42.874621, "lon": 74.612204},
+            format="json",
+        )
+
+    def test_reports_limited_per_user(self):
+        self.assertEqual(self.report(self.alice).status_code, 201)
+        self.assertEqual(self.report(self.alice).status_code, 201)
+        self.assertEqual(self.report(self.alice).status_code, 429)
+        # у другого пользователя свой счётчик
+        self.assertEqual(self.report(self.bob).status_code, 201)
+
+    def test_sos_limited(self):
+        self.client.force_authenticate(self.alice)
+        body = {"lat": 42.874621, "lon": 74.612204}
+        self.assertEqual(self.client.post("/api/v1/sos/", body, format="json").status_code, 201)
+        response = self.client.post("/api/v1/sos/", body, format="json")
+        self.assertEqual(response.status_code, 429)
+        self.assertIn("Retry-After", response.headers)
+        self.assertIn("Слишком много запросов", response.data["detail"])
+        self.assertEqual(Incident.objects.filter(category=Incident.Category.SOS).count(), 1)
+
+    def test_login_limited_by_ip(self):
+        body = {"phone": "+996700000000", "code": "wrong"}
+        for _ in range(2):
+            self.assertNotEqual(self.client.post("/api/v1/auth/login/", body, format="json").status_code, 429)
+        self.assertEqual(self.client.post("/api/v1/auth/login/", body, format="json").status_code, 429)
+
+
+class ReferrerPolicyTests(TestCase):
+    def test_map_tile_servers_get_site_origin(self):
+        response = self.client.get("/api/v1/health/")
+        self.assertEqual(response["Referrer-Policy"], "strict-origin-when-cross-origin")

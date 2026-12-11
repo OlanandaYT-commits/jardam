@@ -1,22 +1,34 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from django.contrib.gis.geos import Point, Polygon
+from django.contrib.gis.measure import D
+from django.db.models import Max
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from audit.models import AuditLog
 
 from .models import Incident
-from .policy import visible_categories
+from .policy import display_point, distance_m, is_privileged, own_sos, visible_categories
+
+NEAR_RADIUS_DEFAULT_M = 3000
+NEAR_RADIUS_MAX_M = 50_000
+SOS_STATUS_WINDOW = timedelta(hours=24)
 from .serializers import (
     IncidentCreateSerializer,
     ReportCreateSerializer,
+    SOSMineSerializer,
     SOSSerializer,
     feature_for,
+    sos_description,
+    sos_status_for,
 )
 
 
@@ -38,27 +50,90 @@ def parse_dt(value):
 
 
 def parse_bbox(value):
+    """'minLon,minLat,maxLon,maxLat' -> (minx, miny, maxx, maxy) или None."""
     if not value:
         return None
     try:
         minx, miny, maxx, maxy = [float(part) for part in value.split(",")]
     except ValueError:
         return None
-    polygon = Polygon.from_bbox((minx, miny, maxx, maxy))
+    if minx > maxx or miny > maxy:
+        return None
+    return minx, miny, maxx, maxy
+
+
+def bbox_polygon(bbox) -> Polygon:
+    polygon = Polygon.from_bbox(bbox)
     polygon.srid = 4326
     return polygon
+
+
+def parse_near(params):
+    """lat, lon, radius_m -> (Point, radius) или None."""
+    try:
+        lat = float(params["lat"])
+        lon = float(params["lon"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        return None
+    try:
+        radius = int(params.get("radius_m", NEAR_RADIUS_DEFAULT_M))
+    except (TypeError, ValueError):
+        radius = NEAR_RADIUS_DEFAULT_M
+    radius = max(100, min(radius, NEAR_RADIUS_MAX_M))
+    return Point(lon, lat, srid=4326), radius
 
 
 class IncidentFeatureCollectionView(APIView):
     """GET /api/v1/incidents — GeoJSON FeatureCollection с фильтрами."""
 
+    @extend_schema(
+        operation_id="incidents_list",
+        parameters=[
+            OpenApiParameter("bbox", OpenApiTypes.STR, description="minLon,minLat,maxLon,maxLat"),
+            OpenApiParameter("lat", OpenApiTypes.NUMBER, description="«Рядом»: широта центра (вместе с lon)"),
+            OpenApiParameter("lon", OpenApiTypes.NUMBER, description="«Рядом»: долгота центра (вместе с lat)"),
+            OpenApiParameter("radius_m", OpenApiTypes.INT, description="«Рядом»: радиус, м (100–50000, по умолчанию 3000)"),
+            OpenApiParameter("from", OpenApiTypes.DATETIME, description="occurred_at >= from"),
+            OpenApiParameter("to", OpenApiTypes.DATETIME, description="occurred_at <= to"),
+            OpenApiParameter("since", OpenApiTypes.DATETIME, description="updated_at >= since (polling)"),
+            OpenApiParameter("categories", OpenApiTypes.STR, description="fire,flood,accident"),
+            OpenApiParameter("status", OpenApiTypes.STR, description="new,verified,in_progress"),
+            OpenApiParameter("limit", OpenApiTypes.INT),
+        ],
+        responses={200: OpenApiTypes.OBJECT},
+    )
     def get(self, request):
         role = role_of(request.user)
+        privileged = is_privileged(role)
         qs = Incident.objects.visible_to(role)
+
+        # Гео-фильтры. Гражданину фильтруем по той же сдвинутой точке, что он
+        # видит, иначе маленьким bbox/радиусом можно нащупать точные координаты.
+        # В БД берём с запасом на сдвиг, точную проверку делаем ниже в Python.
+        margin_m = 0
+        if not privileged:
+            margin_m = max(50, qs.aggregate(m=Max("public_radius_m"))["m"] or 0)
+        checks = []
 
         bbox = parse_bbox(request.query_params.get("bbox"))
         if bbox is not None:
-            qs = qs.filter(location__within=bbox)
+            polygon = bbox_polygon(bbox)
+            if privileged:
+                qs = qs.filter(location__within=polygon)
+            else:
+                qs = qs.filter(location__dwithin=(polygon, D(m=margin_m)))
+                minx, miny, maxx, maxy = bbox
+                checks.append(lambda lon, lat: minx <= lon <= maxx and miny <= lat <= maxy)
+
+        near = parse_near(request.query_params)
+        if near is not None:
+            center, radius = near
+            qs = qs.filter(location__dwithin=(center, D(m=radius + margin_m)))
+            if not privileged:
+                cx, cy = center.x, center.y
+                checks.append(lambda lon, lat: distance_m(lon, lat, cx, cy) <= radius)
 
         date_from = parse_dt(request.query_params.get("from"))
         if date_from:
@@ -90,11 +165,22 @@ class IncidentFeatureCollectionView(APIView):
         except ValueError:
             limit = 300
 
-        features = [feature_for(incident, role) for incident in qs[:limit]]
+        if not checks:
+            features = [feature_for(incident, role) for incident in qs[:limit]]
+            return Response({"type": "FeatureCollection", "features": features})
+
+        features = []
+        for incident in qs.iterator(chunk_size=500):
+            lon, lat = display_point(incident, role)
+            if all(check(lon, lat) for check in checks):
+                features.append(feature_for(incident, role))
+                if len(features) >= limit:
+                    break
         return Response({"type": "FeatureCollection", "features": features})
 
 
 class IncidentDetailView(APIView):
+    @extend_schema(operation_id="incidents_detail", responses={200: OpenApiTypes.OBJECT})
     def get(self, request, pk):
         role = role_of(request.user)
         incident = get_object_or_404(Incident.objects.visible_to(role), pk=pk)
@@ -103,7 +189,10 @@ class IncidentDetailView(APIView):
 
 class IncidentCreateView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "reports"
 
+    @extend_schema(request=IncidentCreateSerializer, responses={201: OpenApiTypes.OBJECT})
     def post(self, request):
         serializer = IncidentCreateSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
@@ -116,7 +205,10 @@ class IncidentCreateView(APIView):
 
 class ReportCreateView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "reports"
 
+    @extend_schema(request=ReportCreateSerializer, responses={201: OpenApiTypes.OBJECT})
     def post(self, request):
         serializer = ReportCreateSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
@@ -131,7 +223,10 @@ class SOSView(APIView):
     """SOS -> скрытый инцидент + dispatch ближайшим ведомствам. Без авто-наряда."""
 
     permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "sos"
 
+    @extend_schema(request=SOSSerializer, responses={201: OpenApiTypes.OBJECT})
     def post(self, request):
         from agencies.models import Agency, Dispatch
 
@@ -143,7 +238,7 @@ class SOSView(APIView):
         incident = Incident.objects.create(
             category=Incident.Category.SOS,
             title="SOS" + (" (тихий режим)" if data["silent"] else ""),
-            description=f"device_info={data.get('device_info') or {}}",
+            description=sos_description(data.get("device_info") or {}),
             status=Incident.Status.NEW,
             visibility=Incident.Visibility.AGENCY_ONLY,
             severity=5,
@@ -186,3 +281,20 @@ class SOSView(APIView):
             },
             status=status.HTTP_201_CREATED,
         )
+
+
+class SOSMineView(APIView):
+    """GET /api/v1/sos/mine/ — статус своего последнего SOS за сутки."""
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(responses=SOSMineSerializer)
+    def get(self, request):
+        incident = (
+            own_sos(request.user)
+            .filter(created_at__gte=timezone.now() - SOS_STATUS_WINDOW)
+            .order_by("-created_at")
+            .first()
+        )
+        signal = sos_status_for(incident) if incident else None
+        return Response(SOSMineSerializer({"signal": signal}).data)

@@ -1,8 +1,12 @@
-from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -34,7 +38,15 @@ class UserSerializer(serializers.ModelSerializer):
 
 
 class RegisterSerializer(serializers.Serializer):
+    """Регистрация только для жителей. Аккаунты служб заводит администратор в /admin/."""
+
     phone = serializers.CharField(max_length=32)
+    password = serializers.CharField(
+        max_length=128,
+        write_only=True,
+        trim_whitespace=False,
+        help_text="Личный пароль: не короче 8 символов и не только цифры",
+    )
     display_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
 
     def validate_phone(self, value):
@@ -44,8 +56,24 @@ class RegisterSerializer(serializers.Serializer):
             raise serializers.ValidationError("Пользователь с таким телефоном уже есть")
         return value
 
+    def validate(self, attrs):
+        candidate = User(
+            username=attrs["phone"],
+            phone=attrs["phone"],
+            first_name=attrs.get("display_name", ""),
+        )
+        try:
+            validate_password(attrs["password"], candidate)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({"password": exc.messages})
+        return attrs
+
 
 class RegisterView(APIView):
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth"
+
+    @extend_schema(request=RegisterSerializer, responses={201: OpenApiTypes.OBJECT})
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -54,7 +82,7 @@ class RegisterView(APIView):
         user = User.objects.create_user(
             username=data["phone"],
             phone=data["phone"],
-            password=settings.DEMO_LOGIN_CODE,
+            password=data["password"],
             first_name=data.get("display_name", ""),
             role=User.Role.CITIZEN,
         )
@@ -66,17 +94,25 @@ class RegisterView(APIView):
 
 class LoginSerializer(serializers.Serializer):
     phone = serializers.CharField(max_length=150)
-    code = serializers.CharField(max_length=32, required=False, allow_blank=True)
+    code = serializers.CharField(
+        max_length=128,
+        trim_whitespace=False,
+        help_text="Пароль. У демо-пользователей это DEMO_LOGIN_CODE",
+    )
 
 
 class LoginView(APIView):
-    """Демо-логин: телефон/username + код (по умолчанию 0000)."""
+    """Вход: телефон/username + пароль (поле code)."""
 
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth"
+
+    @extend_schema(request=LoginSerializer, responses={200: OpenApiTypes.OBJECT})
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         identifier = serializer.validated_data["phone"]
-        code = serializer.validated_data.get("code") or settings.DEMO_LOGIN_CODE
+        code = serializer.validated_data["code"]
 
         user = (
             User.objects.filter(username=identifier).first()
@@ -84,7 +120,7 @@ class LoginView(APIView):
         )
         if user is None or not user.check_password(code):
             return Response(
-                {"detail": "Неверный телефон или код"},
+                {"detail": "Неверный телефон или пароль"},
                 status=status.HTTP_401_UNAUTHORIZED,
             )
         if not user.is_active:
@@ -98,5 +134,6 @@ class LoginView(APIView):
 class MeView(APIView):
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(responses=UserSerializer)
     def get(self, request):
         return Response(UserSerializer(request.user).data)
