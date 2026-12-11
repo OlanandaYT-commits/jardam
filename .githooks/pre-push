@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Не даёт отправить код, который не проходит проверки.
+# Включить один раз: git config core.hooksPath .githooks
+# Пропустить в крайнем случае: git push --no-verify
+zero=0000000000000000000000000000000000000000
+sending=0
+while read -r _ local_sha _ _; do
+  [ "$local_sha" != "$zero" ] && sending=1
+done
+[ "$sending" = 1 ] || exit 0 # только удаление веток
+
+# проверяем лишь то, что отличается от develop
+changed=$(git diff --name-only origin/develop...HEAD 2>/dev/null)
+parts=()
+grep -qE '^(backend/|docs/openapi\.json)' <<<"$changed" && parts+=(backend)
+grep -qE '^(web/|docs/openapi\.json)' <<<"$changed" && parts+=(web)
+grep -q '^mobile/' <<<"$changed" && parts+=(mobile)
+[ ${#parts[@]} -gt 0 ] || exit 0
+
+# git передаёт хуку свои переменные; проверкам они мешают
+unset GIT_DIR GIT_WORK_TREE
+exec "$(git rev-parse --show-toplevel)/scripts/check.sh" "${parts[@]}"
