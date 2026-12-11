@@ -1262,6 +1262,56 @@
                     }
                 }
             }
+        },
+        "/api/v1/translate/": {
+            "post": {
+                "operationId": "translate",
+                "description": "Перевод названий и описаний. Принимает не текст, а номера объектов: чужое не перевести.",
+                "tags": [
+                    "v1"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TranslateRequest"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TranslateRequest"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/TranslateRequest"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    },
+                    {}
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/Translation"
+                                    }
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -1667,6 +1717,14 @@
                     "lon"
                 ]
             },
+            "KindEnum": {
+                "enum": [
+                    "incident",
+                    "alert"
+                ],
+                "type": "string",
+                "description": "* `incident` - incident\n* `alert` - alert"
+            },
             "Login": {
                 "type": "object",
                 "properties": {
@@ -1971,6 +2029,15 @@
                     "lon"
                 ]
             },
+            "TargetEnum": {
+                "enum": [
+                    "ky",
+                    "ru",
+                    "en"
+                ],
+                "type": "string",
+                "description": "* `ky` - ky\n* `ru` - ru\n* `en` - en"
+            },
             "TokenBlacklist": {
                 "type": "object",
                 "properties": {
@@ -1998,6 +2065,77 @@
                 "required": [
                     "access",
                     "refresh"
+                ]
+            },
+            "TranslateItem": {
+                "type": "object",
+                "properties": {
+                    "kind": {
+                        "$ref": "#/components/schemas/KindEnum"
+                    },
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    }
+                },
+                "required": [
+                    "id",
+                    "kind"
+                ]
+            },
+            "TranslateRequest": {
+                "type": "object",
+                "properties": {
+                    "target": {
+                        "$ref": "#/components/schemas/TargetEnum"
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/TranslateItem"
+                        }
+                    }
+                },
+                "required": [
+                    "items",
+                    "target"
+                ]
+            },
+            "Translation": {
+                "type": "object",
+                "properties": {
+                    "kind": {
+                        "$ref": "#/components/schemas/KindEnum"
+                    },
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "field": {
+                        "type": "string"
+                    },
+                    "text": {
+                        "type": "string"
+                    },
+                    "source_lang": {
+                        "type": "string"
+                    },
+                    "translated": {
+                        "type": "boolean"
+                    },
+                    "pending": {
+                        "type": "boolean",
+                        "description": "Переводчик не ответил: спросить позже"
+                    }
+                },
+                "required": [
+                    "field",
+                    "id",
+                    "kind",
+                    "pending",
+                    "source_lang",
+                    "text",
+                    "translated"
                 ]
             },
             "TypeEnum": {
