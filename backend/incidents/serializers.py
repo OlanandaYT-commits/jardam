@@ -1,9 +1,14 @@
 import math
 
 from django.contrib.gis.geos import Point
+from django.db import transaction
+from django.utils import timezone
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from .models import Incident, Report
+from .models import Incident, Report, ReportPhoto
+from .photos import PHOTOS_PER_DAY, PHOTOS_WINDOW, prepare_photo
 from .policy import display_point, visible_categories
 
 DESCRIPTION_MAX = 2000
@@ -78,6 +83,11 @@ class IncidentCreateSerializer(serializers.Serializer):
         return incident
 
 
+@extend_schema_field(OpenApiTypes.BINARY)
+class PhotoField(serializers.FileField):
+    pass
+
+
 class ReportCreateSerializer(serializers.Serializer):
     category = serializers.ChoiceField(choices=Incident.Category.choices)
     description = serializers.CharField(required=False, allow_blank=True, max_length=DESCRIPTION_MAX)
@@ -89,6 +99,18 @@ class ReportCreateSerializer(serializers.Serializer):
         allow_null=True,
         help_text="«Я тоже вижу»: подтвердить существующий инцидент вместо поиска по месту",
     )
+    photo = PhotoField(
+        required=False,
+        write_only=True,
+        help_text="Фото (JPEG, PNG, WebP до 10 МБ), только в multipart/form-data. Видят только службы",
+    )
+
+    def validate_photo(self, value):
+        since = timezone.now() - PHOTOS_WINDOW
+        user = self.context["request"].user
+        if ReportPhoto.objects.filter(report__user=user, created_at__gte=since).count() >= PHOTOS_PER_DAY:
+            raise serializers.ValidationError("Слишком много фото за сутки. Отправьте сообщение без фото")
+        return prepare_photo(value)
 
     def validate_category(self, value):
         from .views import role_of
@@ -120,6 +142,7 @@ class ReportCreateSerializer(serializers.Serializer):
             attrs["incident"] = incident
         return attrs
 
+    @transaction.atomic
     def create(self, validated_data):
         from agencies.routing import ensure_dispatches
 
@@ -139,6 +162,9 @@ class ReportCreateSerializer(serializers.Serializer):
             incident = attach_report(report, validated_data["incident"])
         else:
             incident = merge_report_into_incident(report, role=role_of(user))
+        if validated_data.get("photo"):
+            ReportPhoto.objects.create(report=report, **validated_data["photo"])
+            incident.save(update_fields=["updated_at"])  # пульт увидит, что есть новое
         ensure_dispatches(incident)
         return incident
 

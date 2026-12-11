@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.gis import admin as gis_admin
 
-from .models import Incident, Report
+from .models import Incident, Report, ReportPhoto
 
 
 @admin.register(Incident)
@@ -26,3 +26,14 @@ class ReportAdmin(gis_admin.GISModelAdmin):
     list_filter = ("category",)
     search_fields = ("description", "id")
     readonly_fields = ("id", "created_at")
+
+
+@admin.register(ReportPhoto)
+class ReportPhotoAdmin(admin.ModelAdmin):
+    """Чтобы можно было удалить неуместный снимок."""
+
+    list_display = ("report", "width", "height", "created_at")
+    readonly_fields = ("id", "report", "width", "height", "created_at")
+
+    def has_add_permission(self, request):
+        return False
