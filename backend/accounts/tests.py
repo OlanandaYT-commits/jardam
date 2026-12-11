@@ -1,8 +1,21 @@
+import os
+from importlib import import_module
+from unittest.mock import patch
+
+from django.apps import apps
+from django.contrib.gis.geos import Point
 from django.core.cache import cache
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from rest_framework.test import APIClient
+from rest_framework_simplejwt.token_blacklist.models import OutstandingToken
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from accounts.models import User
+from alerts.models import Alert, Subscription
+from audit.models import AuditLog
+from incidents.models import Incident, Report, ReportPhoto
+from translations.models import Translation
 
 
 @override_settings(DEMO_LOGIN_CODE="0000")
@@ -161,3 +174,48 @@ class HealthTests(TestCase):
         response = APIClient().get("/api/v1/health/")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data, {"status": "ok", "db": True})
+
+
+@override_settings(DEMO_LOGIN_CODE="demo-code-1")
+class WipeUserDataMigrationTests(TestCase):
+    """Одноразовая чистка живой базы: пользовательское уходит, демо-входы и аудит остаются."""
+
+    def setUp(self):
+        self.demo = User.objects.create_user(username="police", password="old", role=User.Role.AGENCY)
+        self.person = User.objects.create_user(username="+996700000000", password="x")
+        point = Point(74.6, 42.87, srid=4326)
+        incident = Incident.objects.create(category="fire", location=point, created_by=self.person)
+        report = Report.objects.create(incident=incident, user=self.person, category="fire", location=point)
+        ReportPhoto.objects.create(report=report, image=b"x", width=1, height=1)
+        Alert.objects.create(category="frost", headline="h", starts_at=timezone.now())
+        Subscription.objects.create(user=self.person, center=point)
+        Translation.objects.create(source_hash="a", target="en", text="t", source_lang="ru")
+        RefreshToken.for_user(self.person)
+        AuditLog.objects.create(actor=self.person, action="ack", entity="incident")
+
+    def wipe(self, on_render):
+        migration = import_module("accounts.migrations.0003_wipe_user_data")
+        with patch.dict(os.environ, {"RENDER": "true"} if on_render else {}, clear=False):
+            if not on_render:
+                os.environ.pop("RENDER", None)
+            migration.wipe(apps, None)
+
+    def test_removes_user_data_on_render(self):
+        self.wipe(on_render=True)
+        for model in (Incident, Report, ReportPhoto, Alert, Subscription, Translation, OutstandingToken):
+            self.assertEqual(model.objects.count(), 0, model.__name__)
+        self.assertEqual(list(User.objects.values_list("username", flat=True)), ["police"])
+
+    def test_demo_login_gets_code_from_settings(self):
+        self.wipe(on_render=True)
+        self.demo.refresh_from_db()
+        self.assertTrue(self.demo.check_password("demo-code-1"))
+
+    def test_audit_log_stays(self):
+        self.wipe(on_render=True)
+        self.assertEqual(AuditLog.objects.count(), 1)
+
+    def test_local_database_untouched(self):
+        self.wipe(on_render=False)
+        self.assertTrue(User.objects.filter(pk=self.person.pk).exists())
+        self.assertEqual(Incident.objects.count(), 1)
