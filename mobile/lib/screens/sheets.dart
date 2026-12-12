@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../api.dart';
@@ -81,6 +84,16 @@ class _ReportSheetState extends State<ReportSheet> {
   final _description = TextEditingController();
   bool _busy = false;
   String? _error;
+  String? _photoPath;
+
+  Future<void> _pick(ImageSource source) async {
+    try {
+      final file = await ImagePicker().pickImage(source: source, maxWidth: 1600, imageQuality: 85);
+      if (file != null && mounted) setState(() => _photoPath = file.path);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Не удалось получить фото');
+    }
+  }
 
   Future<void> _send() async {
     setState(() {
@@ -94,6 +107,7 @@ class _ReportSheetState extends State<ReportSheet> {
         lon: widget.point.longitude,
         description: _description.text.trim(),
         accuracyM: widget.usesGps ? 30 : 500,
+        photoPath: _photoPath,
       );
       if (mounted) Navigator.pop(context, true);
     } on ApiException catch (e) {
@@ -145,6 +159,39 @@ class _ReportSheetState extends State<ReportSheet> {
             maxLines: 3,
             decoration: InputDecoration(hintText: tr('Описание (необязательно)'), border: const OutlineInputBorder()),
           ),
+          const SizedBox(height: 8),
+          if (_photoPath != null)
+            Stack(
+              alignment: Alignment.topRight,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Image.file(File(_photoPath!), height: 140, width: double.infinity, fit: BoxFit.cover),
+                ),
+                IconButton.filledTonal(
+                  tooltip: tr('Убрать фото'),
+                  icon: const Icon(Icons.close),
+                  onPressed: _busy ? null : () => setState(() => _photoPath = null),
+                ),
+              ],
+            )
+          else
+            Row(
+              children: [
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : () => _pick(ImageSource.camera),
+                  icon: const Icon(Icons.photo_camera_outlined),
+                  label: Text(tr('Снять')),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  onPressed: _busy ? null : () => _pick(ImageSource.gallery),
+                  icon: const Icon(Icons.photo_library_outlined),
+                  label: Text(tr('Из галереи')),
+                ),
+              ],
+            ),
+          Text(tr('Фото увидят только службы.'), style: Theme.of(context).textTheme.bodySmall),
           if (_error != null) ...[
             const SizedBox(height: 8),
             Text(tr(_error!), style: TextStyle(color: Theme.of(context).colorScheme.error)),
