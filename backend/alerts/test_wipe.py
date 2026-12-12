@@ -19,6 +19,8 @@ wipe = import_module("alerts.migrations.0003_wipe_live_data").wipe
 
 
 class WipeLiveDataTests(TestCase):
+    wipe = staticmethod(wipe)
+
     def setUp(self):
         point = Point(74.6122, 42.8746, srid=4326)
         user = User.objects.create_user(username="u", password="x")
@@ -36,12 +38,12 @@ class WipeLiveDataTests(TestCase):
     def test_local_databases_are_not_touched(self):
         with patch.dict(os.environ):
             os.environ.pop("RENDER", None)
-            wipe(apps, None)
+            self.wipe(apps, None)
         self.assertEqual(self.counts(), [1, 2, 1, 1])
 
     def test_on_render_events_and_alerts_are_removed(self):
         with patch.dict(os.environ, {"RENDER": "true"}):
-            wipe(apps, None)
+            self.wipe(apps, None)
         self.assertEqual(self.counts(), [0, 0, 0, 0])
         # аккаунты, службы и журнал остаются
         self.assertEqual((User.objects.count(), Agency.objects.count(), AuditLog.objects.count()), (1, 1, 1))
