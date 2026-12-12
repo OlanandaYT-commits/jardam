@@ -285,6 +285,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/sms/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Вход жителя по коду из СМС. Пока СМС не отправляются: подходит демо-код SMS_DEMO_CODE.
+         *
+         *     Только для жителей: аккаунты служб и админа этим входом не открываются.
+         */
+        post: operations["v1_auth_sms_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/districts/": {
         parameters: {
             query?: never;
@@ -708,6 +729,10 @@ export interface components {
             accepted_by: string | null;
             /** Format: date-time */
             accepted_at: string | null;
+        };
+        SmsLogin: {
+            phone: string;
+            code: string;
         };
         /**
          * @description * `sent` - sent
@@ -1235,6 +1260,33 @@ export interface operations {
         };
         responses: {
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    v1_auth_sms_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SmsLogin"];
+                "application/x-www-form-urlencoded": components["schemas"]["SmsLogin"];
+                "multipart/form-data": components["schemas"]["SmsLogin"];
+            };
+        };
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

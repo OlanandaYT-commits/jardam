@@ -107,6 +107,54 @@ class AuthTests(TestCase):
         self.assertEqual(me.data["role"], "citizen")
 
 
+@override_settings(SMS_DEMO_CODE="0000")
+class SmsDemoLoginTests(TestCase):
+    """Вход по коду из СМС: пока демо-код 0000 подходит любому жителю."""
+
+    url = "/api/v1/auth/sms/"
+
+    def setUp(self):
+        cache.clear()
+        self.client = APIClient()
+
+    def test_new_number_becomes_citizen(self):
+        r = self.client.post(self.url, {"phone": "0700 123 456", "code": "0000"}, format="json")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertIn("access", r.data)
+        user = User.objects.get(phone="+996700123456")
+        self.assertEqual(user.role, User.Role.CITIZEN)
+        self.assertFalse(user.has_usable_password())
+
+    def test_existing_citizen_logs_in_without_duplicate(self):
+        User.objects.create_user(username="+996700123456", phone="+996700123456", password="x-Strong-pass-1")
+        r = self.client.post(self.url, {"phone": "+996 700 123 456", "code": "0000"}, format="json")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(User.objects.filter(phone="+996700123456").count(), 1)
+
+    def test_wrong_code_rejected(self):
+        r = self.client.post(self.url, {"phone": "+996700123456", "code": "1234"}, format="json")
+        self.assertEqual(r.status_code, 401)
+        self.assertFalse(User.objects.filter(phone="+996700123456").exists())
+
+    def test_bad_phone_rejected(self):
+        r = self.client.post(self.url, {"phone": "abc", "code": "0000"}, format="json")
+        self.assertEqual(r.status_code, 400)
+
+    def test_agency_and_admin_never_get_token(self):
+        for role in (User.Role.AGENCY, User.Role.ADMIN):
+            User.objects.create_user(username=f"u-{role}", phone=f"+99655500000{len(role)}", password="x", role=role)
+            r = self.client.post(self.url, {"phone": f"+99655500000{len(role)}", "code": "0000"}, format="json")
+            self.assertEqual(r.status_code, 403, role)
+            self.assertNotIn("access", r.data)
+        r = self.client.post(self.url, {"phone": "admin", "code": "0000"}, format="json")
+        self.assertNotEqual(r.status_code, 200)
+
+    @override_settings(SMS_DEMO_CODE="")
+    def test_disabled_when_code_empty(self):
+        r = self.client.post(self.url, {"phone": "+996700123456", "code": ""}, format="json")
+        self.assertEqual(r.status_code, 401)
+
+
 class AuthSecurityTests(TestCase):
     PHONE = "+996700112233"
     PASSWORD = "gorod-bishkek-77"
