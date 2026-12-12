@@ -49,7 +49,7 @@ void main() {
     await tester.tap(find.text('Кыргызча'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Кирүү'), findsOneWidget);
+    expect(find.text('Код алуу'), findsOneWidget);
     expect(find.text('101 өрт өчүрүү'), findsOneWidget); // const-виджет тоже перерисован
     expect(find.text('0700123456'), findsOneWidget); // введённое не пропало
     expect(tester.takeException(), isNull);
