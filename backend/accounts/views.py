@@ -1,9 +1,11 @@
 import re
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import Q
+from django.utils.crypto import constant_time_compare
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
@@ -174,6 +176,56 @@ class LoginView(APIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
         LOGIN_FAILS.reset(account, ip)
+        return Response({"user": UserSerializer(user).data, **tokens_for(user)})
+
+
+class SmsLoginSerializer(serializers.Serializer):
+    phone = serializers.CharField(max_length=150)
+    code = serializers.CharField(max_length=16, allow_blank=True, trim_whitespace=True)
+
+
+class SmsLoginView(APIView):
+    """Вход жителя по коду из СМС. Пока СМС не отправляются: подходит демо-код SMS_DEMO_CODE.
+
+    Только для жителей: аккаунты служб и админа этим входом не открываются.
+    """
+
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth"
+
+    @extend_schema(request=SmsLoginSerializer, responses={200: OpenApiTypes.OBJECT})
+    def post(self, request):
+        serializer = SmsLoginSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        phone = normalize_phone(serializer.validated_data["phone"])
+        code = serializer.validated_data["code"]
+        if not PHONE_RE.fullmatch(phone):
+            return Response(
+                {"phone": ["Введите номер телефона, например +996 700 123 456"]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        ip = client_ip(request)
+        if LOGIN_FAILS.blocked(phone, ip) or ACCOUNT_FAILS.blocked(phone):
+            return Response({"detail": TOO_MANY}, status=status.HTTP_429_TOO_MANY_REQUESTS)
+        expected = settings.SMS_DEMO_CODE
+        if not expected or not constant_time_compare(code, expected):
+            LOGIN_FAILS.fail(phone, ip)
+            ACCOUNT_FAILS.fail(phone)
+            return Response({"detail": "Неверный код"}, status=status.HTTP_401_UNAUTHORIZED)
+
+        user = find_user(phone)
+        if user is None:
+            user = User.objects.create_user(
+                username=phone, phone=phone, password=None, role=User.Role.CITIZEN
+            )
+        elif user.role != User.Role.CITIZEN:
+            return Response(
+                {"detail": "Для этого аккаунта вход по коду недоступен"},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        if not user.is_active:
+            return Response({"detail": "Пользователь отключён"}, status=status.HTTP_403_FORBIDDEN)
+        LOGIN_FAILS.reset(phone, ip)
         return Response({"user": UserSerializer(user).data, **tokens_for(user)})
 
 

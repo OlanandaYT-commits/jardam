@@ -307,6 +307,11 @@ class Api {
     await _send('POST', '/auth/login/', body: {'phone': normalizePhone(phone), 'code': password}, auth: false),
   );
 
+  /// Вход жителя по коду из СМС. Новый номер становится жителем сам.
+  Future<AppUser> loginBySms(String phone, String code) async => _startSession(
+    await _send('POST', '/auth/sms/', body: {'phone': normalizePhone(phone), 'code': code.trim()}, auth: false),
+  );
+
   Future<AppUser> register(String phone, String password, String name) async => _startSession(
     await _send(
       'POST',

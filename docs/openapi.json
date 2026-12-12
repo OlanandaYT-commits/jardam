@@ -720,6 +720,54 @@
                 }
             }
         },
+        "/api/v1/auth/sms/": {
+            "post": {
+                "operationId": "v1_auth_sms_create",
+                "description": "Вход жителя по коду из СМС. Пока СМС не отправляются: подходит демо-код SMS_DEMO_CODE.\n\nТолько для жителей: аккаунты служб и админа этим входом не открываются.",
+                "tags": [
+                    "v1"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SmsLogin"
+                            }
+                        },
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SmsLogin"
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SmsLogin"
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "security": [
+                    {
+                        "jwtAuth": []
+                    },
+                    {}
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "additionalProperties": {}
+                                }
+                            }
+                        },
+                        "description": ""
+                    }
+                }
+            }
+        },
         "/api/v1/districts/": {
             "get": {
                 "operationId": "districts_list",
@@ -1931,6 +1979,23 @@
                     "created_at",
                     "incident_id",
                     "state"
+                ]
+            },
+            "SmsLogin": {
+                "type": "object",
+                "properties": {
+                    "phone": {
+                        "type": "string",
+                        "maxLength": 150
+                    },
+                    "code": {
+                        "type": "string",
+                        "maxLength": 16
+                    }
+                },
+                "required": [
+                    "code",
+                    "phone"
                 ]
             },
             "StateEnum": {
