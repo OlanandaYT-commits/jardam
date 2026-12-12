@@ -154,12 +154,21 @@ class Api {
     Map<String, String>? query,
     String? token,
     Duration? limit,
+    String? photoPath,
   }) async {
-    final request = http.Request(method, _uri(path, query))
-      ..headers['Content-Type'] = 'application/json'
-      ..headers['Accept'] = 'application/json';
+    final http.BaseRequest request;
+    if (photoPath != null && body is Map<String, Object?>) {
+      // Фото уходит только как multipart/form-data.
+      request = http.MultipartRequest(method, _uri(path, query))
+        ..fields.addAll({for (final e in body.entries) e.key: '${e.value}'})
+        ..files.add(await http.MultipartFile.fromPath('photo', photoPath));
+    } else {
+      final plain = http.Request(method, _uri(path, query))..headers['Content-Type'] = 'application/json';
+      if (body != null) plain.body = jsonEncode(body);
+      request = plain;
+    }
+    request.headers['Accept'] = 'application/json';
     if (token != null) request.headers['Authorization'] = 'Bearer $token';
-    if (body != null) request.body = jsonEncode(body);
 
     try {
       final response = await _client.send(request).then(http.Response.fromStream).timeout(limit ?? timeout);
@@ -217,6 +226,7 @@ class Api {
     Map<String, String>? query,
     bool auth = true,
     Duration? limit,
+    String? photoPath,
   }) async {
     final session = _session;
     await wake();
@@ -224,13 +234,13 @@ class Api {
     if (auth && session != _session) throw ApiException(sessionExpiredMessage, 401);
 
     final used = auth ? _access : null;
-    var response = await _raw(method, path, body: body, query: query, token: used, limit: limit);
+    var response = await _raw(method, path, body: body, query: query, token: used, limit: limit, photoPath: photoPath);
 
     if (response.statusCode == 401 && used != null) {
       if (session == _session && _access == used) await _refreshAccess();
       final fresh = _access;
       if (session != _session || fresh == null) throw ApiException(sessionExpiredMessage, 401);
-      response = await _raw(method, path, body: body, query: query, token: fresh, limit: limit);
+      response = await _raw(method, path, body: body, query: query, token: fresh, limit: limit, photoPath: photoPath);
       if (response.statusCode == 401) {
         if (session == _session) await _endSession(sessionExpiredMessage);
         throw ApiException(sessionExpiredMessage, 401);
@@ -397,10 +407,12 @@ class Api {
     String description = '',
     int accuracyM = 50,
     String? incidentId,
+    String? photoPath,
   }) async {
     await _send(
       'POST',
       '/reports/',
+      photoPath: photoPath,
       body: {
         'category': category,
         'lat': lat,
