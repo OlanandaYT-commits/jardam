@@ -146,6 +146,11 @@ const translations = <String, (String, String)>{
     'Location: map centre (your location is unavailable)',
   ),
   'Описание (необязательно)': ('Сүрөттөмө (милдеттүү эмес)', 'Description (optional)'),
+  'Снять': ('Тартуу', 'Take photo'),
+  'Из галереи': ('Галереядан', 'From gallery'),
+  'Убрать фото': ('Сүрөттү өчүрүү', 'Remove photo'),
+  'Не удалось получить фото': ('Сүрөттү алуу мүмкүн болгон жок', 'Could not get the photo'),
+  'Фото увидят только службы.': ('Сүрөттү кызматтар гана көрөт.', 'Only services will see the photo.'),
   'Отправить': ('Жөнөтүү', 'Send'),
 
   'ещё {n}': ('дагы {n}', '{n} more'),

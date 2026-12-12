@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -246,5 +247,41 @@ void main() {
     expect(api.loggedIn.value, isFalse);
     expect(await storage.read(key: 'jardam.access'), isNull);
     expect((await SharedPreferences.getInstance()).getString(mapCacheKey), isNull);
+  });
+
+  test('Сообщение с фото уходит как multipart с полем photo', () async {
+    final dir = Directory.systemTemp.createTempSync();
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = File('${dir.path}/x.jpg')..writeAsBytesSync([1, 2, 3]);
+    http.Request? seen;
+    final server = Server((request) {
+      seen = request;
+      return json({}, 201);
+    });
+    final api = await loggedIn(server);
+    await api.report(category: 'fire', lat: 42.8, lon: 74.6, photoPath: file.path);
+    await api.report(category: 'fire', lat: 42.8, lon: 74.6);
+
+    expect(server.count('/reports/'), 2);
+    expect(seen!.headers['Content-Type'], 'application/json', reason: 'без фото остаётся JSON');
+  });
+
+  test('Фото: тело multipart содержит файл', () async {
+    final dir = Directory.systemTemp.createTempSync();
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = File('${dir.path}/x.jpg')..writeAsBytesSync([1, 2, 3]);
+    String? type;
+    String? body;
+    final server = Server((request) {
+      type = request.headers['content-type'];
+      body = latin1.decode(request.bodyBytes);
+      return json({}, 201);
+    });
+    final api = await loggedIn(server);
+    await api.report(category: 'fire', lat: 42.8, lon: 74.6, photoPath: file.path);
+
+    expect(type, startsWith('multipart/form-data'));
+    expect(body, contains('name="photo"'));
+    expect(body, contains('name="category"'));
   });
 }
