@@ -58,7 +58,31 @@ class _LoginScreenState extends State<LoginScreen> {
           padding: const EdgeInsets.all(24),
           children: [
             const Row(mainAxisAlignment: MainAxisAlignment.end, children: [ThemeButton(), LanguageButton()]),
-            Text('Jardam', style: theme.textTheme.displaySmall?.copyWith(color: theme.colorScheme.primary)),
+            Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  padding: const EdgeInsets.all(3),
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Color(0xFFD62839),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Color(0x1F0F223D),
+                        blurRadius: 8,
+                        offset: Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: ClipOval(
+                    child: Image.asset('assets/icon.png', fit: BoxFit.cover),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Text('Jardam', style: theme.textTheme.displaySmall?.copyWith(color: theme.colorScheme.primary)),
+              ],
+            ),
             Text(tr('Карта происшествий Бишкека и кнопка SOS')),
             const SizedBox(height: 32),
             TextField(
