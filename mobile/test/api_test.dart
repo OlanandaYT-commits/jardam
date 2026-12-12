@@ -191,6 +191,21 @@ void main() {
     expect(await storage.read(key: 'jardam.access'), 'a');
   });
 
+  test('Вход по коду из СМС шлёт номер и код на /auth/sms/', () async {
+    late Map<String, dynamic> sent;
+    final server = Server((request) {
+      sent = jsonDecode(request.body) as Map<String, dynamic>;
+      return json({'user': user('citizen'), 'access': 'a', 'refresh': 'r'});
+    });
+    final api = server.api();
+
+    await api.loginBySms('0700 12-34-56', '0000');
+
+    expect(sent, {'phone': '+996700123456', 'code': '0000'});
+    expect(server.count('/auth/sms/'), 1);
+    expect(api.loggedIn.value, isTrue);
+  });
+
   test('Службе вход закрыт', () async {
     final server = Server((request) => json({'user': user('agency'), 'access': 'a', 'refresh': 'r'}));
     final api = server.api();

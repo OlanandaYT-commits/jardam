@@ -10,3 +10,6 @@ String normalizePhone(String input) {
   final digits = trimmed.replaceAll(_separators, '');
   return _local.hasMatch(digits) ? '+996${digits.substring(1)}' : digits;
 }
+
+/// Похоже ли введённое на номер телефона (10–15 цифр).
+bool isPhone(String input) => RegExp(r'^\+?\d{10,15}$').hasMatch(normalizePhone(input));

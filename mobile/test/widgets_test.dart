@@ -104,9 +104,35 @@ void main() {
     await tester.pumpWidget(JardamApp(api: api));
     await tester.pumpAndSettle();
 
-    expect(find.text('Войти'), findsOneWidget);
+    expect(find.text('Получить код'), findsOneWidget);
     expect(find.text(sessionExpiredMessage), findsOneWidget);
     expect(find.textContaining('0000'), findsNothing);
     expect(find.textContaining('onrender'), findsNothing);
+  });
+
+  testWidgets('Вход: номер, затем код из СМС', (tester) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    String? path;
+    final api = Api(
+      client: MockClient((request) async {
+        if (request.url.path.endsWith('/health/')) return http.Response('{}', 200);
+        path = request.url.path;
+        return http.Response.bytes(utf8.encode('{"detail": "Неверный код"}'), 401);
+      }),
+    );
+    await tester.pumpWidget(JardamApp(api: api));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Код из СМС'), findsNothing);
+    await tester.enterText(find.bySemanticsLabel('Телефон'), '0700123456');
+    await tester.tap(find.text('Получить код'));
+    await tester.pumpAndSettle();
+    expect(find.text('Код из СМС'), findsOneWidget);
+
+    await tester.enterText(find.bySemanticsLabel('Код из СМС'), '1111');
+    await tester.tap(find.text('Войти'));
+    await tester.pumpAndSettle();
+    expect(path, endsWith('/auth/sms/'));
+    expect(find.text('Неверный код'), findsOneWidget);
   });
 }
