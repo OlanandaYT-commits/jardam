@@ -20,6 +20,7 @@ env = environ.Env(
     ALLOWED_HOSTS=(list, ["127.0.0.1", "localhost"]),
     CORS_ALLOWED_ORIGINS=(list, []),
     DEMO_LOGIN_CODE=(str, "0000"),
+    SMS_DEMO_CODE=(str, "0000"),
 )
 
 # .env не обязателен: без него работают дефолты из .env.example
@@ -271,6 +272,10 @@ SPECTACULAR_SETTINGS = {
 
 # Демо-вход по телефону
 DEMO_LOGIN_CODE = env("DEMO_LOGIN_CODE")
+
+# Код «из СМС» для входа жителей, пока настоящие СМС не подключены (`POST /auth/sms/`).
+# Подходит любому жителю; службы и админ им не входят. Пустая строка выключает вход.
+SMS_DEMO_CODE = env("SMS_DEMO_CODE")
 
 # На публичном сервере с дефолтами из репозитория не стартуем: этот код —
 # пароль всех демо-пользователей, включая admin.
