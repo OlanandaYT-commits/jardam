@@ -59,7 +59,7 @@ void main() {
   });
 
   test('По умолчанию живой сервер', () {
-    expect(apiUrl, 'https://jardam-r8nu.onrender.com');
+    expect(apiUrl, 'https://jardam-eight.vercel.app');
   });
 
   test('Токены переезжают из SharedPreferences в защищённое хранилище', () async {
