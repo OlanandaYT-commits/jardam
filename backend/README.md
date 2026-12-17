@@ -66,43 +66,28 @@ API будет на `http://127.0.0.1:8001/`, БД — в контейнере `
 
 ## Деплой на Vercel
 
-> Не используется: живой сайт работает на Render, см. [`docs/RENDER.md`](../docs/RENDER.md). Раздел оставлен на случай возврата.
+Живой сайт работает на Vercel из ветки `main`: <https://jardam-eight.vercel.app>. Подробная инструкция — [`docs/VERCEL.md`](../docs/VERCEL.md).
 
-API собирается из `Dockerfile.vercel`: GeoDjango нужны системные GDAL/GEOS. Контейнеры на Vercel пока в бете.
+Сайт и API собираются одним контейнером из `Dockerfile.vercel` в корне репозитория: `node:24-slim` собирает `web/`, затем `python:3.14-slim` ставит `gdal-bin`, `libproj-dev`, `binutils` и зависимости Python. При старте контейнера `backend/start-vercel.sh` выполняет `migrate`, `flushexpiredtokens`, `seed_demo` и запускает gunicorn на порту 80.
 
-1. **База.** Любой PostgreSQL с PostGIS, доступный из интернета (например, Neon из Vercel Marketplace).
-2. **Проект.** Импортируйте репозиторий в Vercel, Root Directory — `backend`.
-   Если в логе сборки видно, что Vercel собирает проект как Django, а не из `Dockerfile.vercel`,
-   выберите для проекта пресет Container.
-3. **Переменные окружения проекта:**
+Проект в Vercel — `jardam`, пресет Container, регион `fra1`. База — Neon из Vercel Marketplace (PostgreSQL + PostGIS): расширение включает Django при миграциях. Интеграция сама добавляет `DATABASE_URL` и переменные `PG*`; вручную их не задавать.
+
+**Переменные окружения проекта (Production и Preview):**
 
 | Переменная | Значение |
 |---|---|
-| `SECRET_KEY` | длинная случайная строка |
-| `DEMO_LOGIN_CODE` | свой код, не короче 6 цифр |
-| `ALLOWED_HOSTS` | домен проекта API, например `jardam-api.vercel.app` |
-| `CORS_ALLOWED_ORIGINS` | адрес сайта с `https://` и без `/` в конце |
-| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | из панели базы; не нужны, если интеграция Neon сама задала `PGHOST`, `PGUSER` и т. д. |
+| `SECRET_KEY` | длинная случайная строка, Sensitive |
+| `DEMO_LOGIN_CODE` | свой код, не короче 6 цифр, Sensitive |
 | `DB_SSLMODE` | `require` |
+| `ALLOWED_HOSTS` | `.vercel.app` |
+| `PORT` | `80` |
 
-`DEBUG=False` и `NUM_PROXIES=1` уже заданы в образе.
+`DEBUG=False`, `NUM_PROXIES=1` и `WEB_DIST` уже заданы в образе. Код входа записывается в пользователей при их создании: смена `DEMO_LOGIN_CODE` позже их пароли не меняет.
 
-4. **Миграции и демо-данные** запускаются со своего компьютера против облачной базы.
-   Задайте те же `DB_*` и `DEMO_LOGIN_CODE`, что в проекте (переменные окружения важнее `.env`):
-
-```bash
-.venv/bin/python manage.py migrate
-```
-
-```bash
-.venv/bin/python manage.py seed_demo
-```
-
-   Код записывается в пользователей при их создании: смена `DEMO_LOGIN_CODE` позже их пароли не меняет.
-5. **Проверка:** `https://<домен>/api/v1/health/`.
+Проверка: `curl -s https://jardam-eight.vercel.app/api/v1/health/` → `{"status":"ok","db":true}`.
 
 Ограничения демо: код входа общий для всех, включая `admin`, поэтому не раздавайте его посторонним.
-Контейнер без трафика засыпает, первый запрос после паузы медленнее.
+Контейнер без трафика может отвечать медленнее (холодный старт).
 
 ## Демо-вход
 
