@@ -3,7 +3,7 @@
 
 Использование:
     python3 scripts/demo-smoke.py                      # http://127.0.0.1:8001, код 123456
-    DEMO_LOGIN_CODE=123456 python3 scripts/demo-smoke.py https://jardam-r8nu.onrender.com
+    DEMO_LOGIN_CODE=123456 python3 scripts/demo-smoke.py https://jardam-eight.vercel.app
 
 Скрипт только читает и создаёт один инцидент (сообщение) и один SOS.
 Ничего не удаляет. Код возврата 1, если хоть один шаг провалился.

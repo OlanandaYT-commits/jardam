@@ -1,4 +1,7 @@
-# Деплой на Render
+# Деплой на Render (запасной вариант)
+
+> **С 17.12.2026 живой сайт работает на Vercel:** <https://jardam-eight.vercel.app>, см. [`VERCEL.md`](VERCEL.md).
+> Сервис и база Render временно оставлены как запасной вариант; не удалять без решения владельца.
 
 Сайт и API работают одним сервисом `jardam` (образ `Dockerfile.render`), база — Render Postgres с PostGIS.
 Всё описано в `render.yaml`.

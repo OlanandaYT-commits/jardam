@@ -2,7 +2,7 @@
 
 Система оповещения и диспетчеризации: граждане сообщают о происшествиях и жмут SOS, ведомства получают сигналы в пульт и подтверждают их.
 
-Живой сайт: <https://jardam-r8nu.onrender.com>. Веб-разработчику начинать с [`web/README.md`](web/README.md).
+Живой сайт: <https://jardam-eight.vercel.app>. Веб-разработчику начинать с [`web/README.md`](web/README.md).
 
 ## Структура
 
@@ -11,7 +11,7 @@
 | `backend/` | Django + DRF + GeoDjango (PostGIS). API под `/api/v1/`. |
 | `web/` | Фронтенд: панель ведомства и публичная карта. |
 | `mobile/` | Мобильное приложение гражданина. |
-| `docs/` | `openapi.json` (контракт API), [`DB.md`](docs/DB.md) (задачи по БД), [`DEMO.md`](docs/DEMO.md) (сценарий показа), [`RENDER.md`](docs/RENDER.md) (живой сайт). |
+| `docs/` | `openapi.json` (контракт API), [`DB.md`](docs/DB.md) (задачи по БД), [`DEMO.md`](docs/DEMO.md) (сценарий показа), [`VERCEL.md`](docs/VERCEL.md) (живой сайт), [`RENDER.md`](docs/RENDER.md) (запасной вариант). |
 
 Правила для людей и ИИ-агентов: [`AGENTS.md`](AGENTS.md).
 
